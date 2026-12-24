@@ -70,31 +70,38 @@ export default function WalletsPage() {
   };
 
   const onSubmit = async (values: WalletFormValues) => {
-    await new Promise((resolve) => setTimeout(resolve, 200));
     const normalizedBalance = normalizeToDecimalString(values.initialBalance);
 
     if (editingWallet) {
-      updateWallet(editingWallet.id, {
+      const res = await updateWallet(editingWallet.id, {
         name: values.name,
         type: values.type,
         initialBalance: normalizedBalance,
         icon: values.icon ?? null,
       });
+      if (!res.ok) {
+        toast.error("Gagal memperbarui dompet", { description: res.message });
+        return;
+      }
       toast.success("Dompet berhasil diperbarui");
     } else {
-      createWallet({
+      const res = await createWallet({
         name: values.name,
         type: values.type,
         initialBalance: normalizedBalance,
         icon: values.icon ?? null,
       });
+      if (!res.ok) {
+        toast.error("Gagal menambah dompet", { description: res.message });
+        return;
+      }
       toast.success(`Dompet "${values.name}" ditambahkan`);
     }
     setModalOpen(false);
   };
 
-  const handleDelete = (wallet: Wallet) => {
-    const res = deleteWallet(wallet.id);
+  const handleDelete = async (wallet: Wallet) => {
+    const res = await deleteWallet(wallet.id);
     if (!res.ok) {
       toast.error("Tidak dapat menghapus dompet", {
         description: res.message,

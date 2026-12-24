@@ -98,8 +98,12 @@ export default function TransactionsPage() {
     setPage(1);
   }, [search, typeFilter, walletFilter, categoryFilter, startDate, endDate]);
 
-  const handleDelete = (id: string, label: string) => {
-    deleteTransaction(id);
+  const handleDelete = async (id: string, label: string) => {
+    const res = await deleteTransaction(id);
+    if (!res.ok) {
+      toast.error("Gagal menghapus transaksi", { description: res.message });
+      return;
+    }
     toast.success("Transaksi dihapus", {
       description: `"${label}" telah dihapus dan saldo dompet disesuaikan.`,
     });

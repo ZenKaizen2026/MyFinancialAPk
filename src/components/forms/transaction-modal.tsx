@@ -112,12 +112,11 @@ export function TransactionModal() {
   }, [filteredCategories, form]);
 
   const onSubmit = async (values: TransactionFormValues) => {
-    await new Promise((resolve) => setTimeout(resolve, 250));
     const normalizedAmount = normalizeToDecimalString(values.amount);
     const isoDate = `${values.date}T12:00:00.000Z`;
 
     if (editingTransaction) {
-      updateTransaction(editingTransaction.id, {
+      const res = await updateTransaction(editingTransaction.id, {
         type: values.type,
         amount: normalizedAmount,
         walletId: values.walletId,
@@ -125,11 +124,15 @@ export function TransactionModal() {
         date: isoDate,
         note: values.note?.trim() ? values.note.trim() : null,
       });
+      if (!res.ok) {
+        toast.error("Gagal memperbarui transaksi", { description: res.message });
+        return;
+      }
       toast.success("Transaksi berhasil diperbarui", {
         description: `${values.type === "INCOME" ? "+" : "-"} ${formatIDR(normalizedAmount)}`,
       });
     } else {
-      createTransaction({
+      const res = await createTransaction({
         type: values.type,
         amount: normalizedAmount,
         walletId: values.walletId,
@@ -137,6 +140,10 @@ export function TransactionModal() {
         date: isoDate,
         note: values.note?.trim() ? values.note.trim() : null,
       });
+      if (!res.ok) {
+        toast.error("Gagal mencatat transaksi", { description: res.message });
+        return;
+      }
       toast.success("Transaksi berhasil dicatat", {
         description: `${values.type === "INCOME" ? "+" : "-"} ${formatIDR(normalizedAmount)}`,
       });

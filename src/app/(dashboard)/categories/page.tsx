@@ -80,27 +80,33 @@ export default function CategoriesPage() {
   };
 
   const onSubmit = async (values: CategoryFormValues) => {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-
     if (editingCategory) {
-      updateCategory(editingCategory.id, {
+      const res = await updateCategory(editingCategory.id, {
         name: values.name,
         icon: values.icon ?? null,
       });
+      if (!res.ok) {
+        toast.error("Gagal memperbarui kategori", { description: res.message });
+        return;
+      }
       toast.success("Kategori berhasil diperbarui");
     } else {
-      createCategory({
+      const res = await createCategory({
         name: values.name,
         type: values.type,
         icon: values.icon ?? null,
       });
+      if (!res.ok) {
+        toast.error("Gagal menambah kategori", { description: res.message });
+        return;
+      }
       toast.success(`Kategori "${values.name}" ditambahkan`);
     }
     setModalOpen(false);
   };
 
-  const handleDelete = (category: Category) => {
-    const res = deleteCategory(category.id);
+  const handleDelete = async (category: Category) => {
+    const res = await deleteCategory(category.id);
     if (!res.ok) {
       toast.error("Kategori tidak dapat dihapus", {
         description: res.message,
