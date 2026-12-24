@@ -1,0 +1,414 @@
+"use client";
+
+import * as React from "react";
+import { toast } from "sonner";
+import { MyFinancialIcon } from "@/components/icons/my-financial-icon";
+import { PageHeader } from "@/components/layout/page-header";
+import { useFinance } from "@/components/providers/finance-provider";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { Tabs } from "@/components/ui/tabs";
+import { formatIDR } from "@/lib/money";
+import {
+  formatShortDateID,
+  resolveCategoryIcon,
+  resolveWalletIcon,
+} from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+type TypeFilter = "ALL" | "INCOME" | "EXPENSE";
+
+const TYPE_TABS = [
+  { value: "ALL", label: "Semua" },
+  { value: "INCOME", label: "Pemasukan" },
+  { value: "EXPENSE", label: "Pengeluaran" },
+] as const;
+
+const PAGE_SIZE = 8;
+
+/**
+ * Halaman Transaksi (`/transactions`):
+ * Filter Bar lengkap + Tabel Desktop (`>= 768px`) + Stacked Card List Mobile (`< 768px`) + Paginasi + EmptyState.
+ */
+export default function TransactionsPage() {
+  const {
+    transactions,
+    wallets,
+    categories,
+    openCreateTransactionModal,
+    openEditTransactionModal,
+    deleteTransaction,
+  } = useFinance();
+
+  const [search, setSearch] = React.useState("");
+  const [typeFilter, setTypeFilter] = React.useState<TypeFilter>("ALL");
+  const [walletFilter, setWalletFilter] = React.useState("");
+  const [categoryFilter, setCategoryFilter] = React.useState("");
+  const [startDate, setStartDate] = React.useState("");
+  const [endDate, setEndDate] = React.useState("");
+  const [page, setPage] = React.useState(1);
+
+  const hasActiveFilter = Boolean(
+    search.trim() ||
+      typeFilter !== "ALL" ||
+      walletFilter ||
+      categoryFilter ||
+      startDate ||
+      endDate
+  );
+
+  const resetFilters = () => {
+    setSearch("");
+    setTypeFilter("ALL");
+    setWalletFilter("");
+    setCategoryFilter("");
+    setStartDate("");
+    setEndDate("");
+    setPage(1);
+  };
+
+  const filtered = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...transactions]
+      .filter((tx) => {
+        if (typeFilter !== "ALL" && tx.type !== typeFilter) return false;
+        if (walletFilter && tx.walletId !== walletFilter) return false;
+        if (categoryFilter && tx.categoryId !== categoryFilter) return false;
+        const txDay = tx.date.slice(0, 10);
+        if (startDate && txDay < startDate) return false;
+        if (endDate && txDay > endDate) return false;
+        if (q) {
+          const hay = `${tx.note ?? ""} ${tx.categoryName} ${tx.walletName}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [transactions, search, typeFilter, walletFilter, categoryFilter, startDate, endDate]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginated = filtered.slice(startIndex, startIndex + PAGE_SIZE);
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [search, typeFilter, walletFilter, categoryFilter, startDate, endDate]);
+
+  const handleDelete = (id: string, label: string) => {
+    deleteTransaction(id);
+    toast.success("Transaksi dihapus", {
+      description: `"${label}" telah dihapus dan saldo dompet disesuaikan.`,
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        breadcrumb="Riwayat Arus Kas"
+        title="Daftar Transaksi"
+        showMonthPicker={false}
+      />
+
+      {/* Filter Bar */}
+      <Card variant="default" className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="w-full sm:w-64">
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari catatan, kategori, dompet..."
+              aria-label="Cari transaksi"
+            />
+          </div>
+
+          <Tabs
+            value={typeFilter}
+            onValueChange={setTypeFilter}
+            options={TYPE_TABS}
+            aria-label="Filter tipe transaksi"
+          />
+
+          <div className="w-full sm:w-44">
+            <Select
+              aria-label="Filter dompet"
+              value={walletFilter}
+              onChange={(e) => setWalletFilter(e.target.value)}
+            >
+              <option value="">Semua Dompet</option>
+              {wallets.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="w-full sm:w-48">
+            <Select
+              aria-label="Filter kategori"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+            >
+              <option value="">Semua Kategori</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <Input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              aria-label="Tanggal mulai"
+              className="w-full sm:w-36"
+            />
+            <span className="text-xs text-[var(--muted-foreground)]">s/d</span>
+            <Input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              aria-label="Tanggal akhir"
+              className="w-full sm:w-36"
+            />
+          </div>
+
+          {hasActiveFilter && (
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
+              Reset Filter
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      {/* Daftar Transaksi */}
+      <Card variant="default" className="p-4 sm:p-6">
+        {paginated.length === 0 ? (
+          <EmptyState
+            title={
+              hasActiveFilter
+                ? "Tidak ada transaksi yang cocok"
+                : "Belum ada transaksi tercatat"
+            }
+            description={
+              hasActiveFilter
+                ? "Coba ubah atau reset filter pencarian untuk melihat transaksi lainnya."
+                : "Mulai catat pemasukan dan pengeluaran harianmu sekarang."
+            }
+            actionLabel={hasActiveFilter ? "Reset Filter" : "Catat Transaksi"}
+            onAction={
+              hasActiveFilter
+                ? resetFilters
+                : () => openCreateTransactionModal("EXPENSE")
+            }
+          />
+        ) : (
+          <>
+            {/* Desktop Table (>= 768px) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="rounded-xl bg-[var(--surface-subtle)] text-xs font-medium text-[var(--muted-foreground)]">
+                    <th className="py-3 px-4 rounded-l-xl">Tanggal</th>
+                    <th className="py-3 px-4">Kategori</th>
+                    <th className="py-3 px-4">Dompet</th>
+                    <th className="py-3 px-4">Catatan</th>
+                    <th className="py-3 px-4 text-right">Nominal</th>
+                    <th className="py-3 px-4 text-right rounded-r-xl">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
+                  {paginated.map((tx) => {
+                    const isIncome = tx.type === "INCOME";
+                    const wallet = wallets.find((w) => w.id === tx.walletId);
+                    return (
+                      <tr
+                        key={tx.id}
+                        className="h-[56px] hover:bg-[var(--surface-hover)]/70 transition-colors"
+                      >
+                        <td className="px-4 py-3 text-xs text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">
+                          {formatShortDateID(tx.date)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={cn(
+                                "flex size-8 items-center justify-center rounded-[var(--radius-tile)]",
+                                isIncome
+                                  ? "bg-[var(--income-bg)] text-[var(--income)]"
+                                  : "bg-[var(--surface-subtle)] text-[var(--foreground-secondary)]"
+                              )}
+                            >
+                              <MyFinancialIcon
+                                name={resolveCategoryIcon(tx.categoryName)}
+                                size={16}
+                              />
+                            </span>
+                            <span className="font-medium text-[var(--foreground)]">
+                              {tx.categoryName}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5 text-xs text-[var(--foreground-secondary)]">
+                            <MyFinancialIcon
+                              name={resolveWalletIcon(
+                                wallet?.type ?? "OTHER",
+                                wallet?.icon
+                              )}
+                              size={16}
+                              className="text-[var(--primary)]"
+                            />
+                            {tx.walletName}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-xs sm:text-sm text-[var(--muted-foreground)] max-w-[260px] truncate">
+                          {tx.note ?? "—"}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
+                          <Badge variant={isIncome ? "income" : "expense"}>
+                            {isIncome ? "+" : "-"} {formatIDR(tx.amount)}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditTransactionModal(tx)}
+                            >
+                              Ubah
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-[var(--expense)] hover:bg-[var(--expense-bg)] hover:text-[var(--expense)]"
+                              onClick={() =>
+                                handleDelete(tx.id, tx.note ?? tx.categoryName)
+                              }
+                            >
+                              Hapus
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Stacked Card List (< 768px) */}
+            <div className="md:hidden space-y-2.5">
+              {paginated.map((tx) => {
+                const isIncome = tx.type === "INCOME";
+                return (
+                  <div
+                    key={tx.id}
+                    className="rounded-[var(--radius-inner)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={cn(
+                            "flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-tile)]",
+                            isIncome
+                              ? "bg-[var(--income-bg)] text-[var(--income)]"
+                              : "bg-[var(--surface-card)] text-[var(--foreground-secondary)]"
+                          )}
+                        >
+                          <MyFinancialIcon
+                            name={resolveCategoryIcon(tx.categoryName)}
+                            size={16}
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[var(--foreground)] truncate">
+                            {tx.note ?? tx.categoryName}
+                          </p>
+                          <p className="text-xs text-[var(--muted-foreground)] truncate">
+                            {tx.categoryName} • {tx.walletName}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={cn(
+                          "text-sm font-semibold tabular-nums shrink-0",
+                          isIncome ? "text-[var(--income)]" : "text-[var(--expense)]"
+                        )}
+                      >
+                        {isIncome ? "+" : "-"} {formatIDR(tx.amount)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
+                      <span className="text-[11px] text-[var(--muted-foreground)] tabular-nums">
+                        {formatShortDateID(tx.date)}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditTransactionModal(tx)}
+                        >
+                          Ubah
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-[var(--expense)]"
+                          onClick={() =>
+                            handleDelete(tx.id, tx.note ?? tx.categoryName)
+                          }
+                        >
+                          Hapus
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Pagination Footer */}
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+              <p className="text-xs text-[var(--muted-foreground)] tabular-nums">
+                Menampilkan {startIndex + 1}–
+                {Math.min(startIndex + PAGE_SIZE, filtered.length)} dari{" "}
+                {filtered.length} transaksi
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="glass"
+                  size="sm"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Sebelumnya
+                </Button>
+                <span className="text-xs font-medium tabular-nums px-2 text-[var(--foreground-secondary)]">
+                  {safePage} / {totalPages}
+                </span>
+                <Button
+                  variant="glass"
+                  size="sm"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Berikutnya
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </Card>
+    </div>
+  );
+}
