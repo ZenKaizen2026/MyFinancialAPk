@@ -4,9 +4,9 @@
 > Proyek **MyFinancial** melakukan pivot tahap awal ke **Web-App** terlebih dahulu dengan arsitektur **Next.js (App Router) + React + TypeScript strict + Tailwind CSS + shadcn/ui + PostgreSQL + Prisma ORM (`Decimal`) + Zod + Auth.js/Better Auth**.
 > Dokumen di `.agents/` tetap dipakai sebagai panduan alur kerja tim agent (tanpa diubah); keputusan tech stack terbaru yang berlaku tercantum di `docs/PRD.md` dan `docs/ARCHITECTURE.md`.
 
-Fase saat ini: **Gate 2 — Menunggu Persetujuan Manusia untuk Merge ke `main`**
+Fase saat ini: **Selesai — MVP v1.0 Merged ke `main` (Siap Deploy & Roadmap Pasca-Deploy)**
 Putaran perbaikan QA: 1 / 3
-Gate 1: disetujui (2026-12-24) · Gate 2: menunggu
+Gate 1: disetujui (2026-12-24) · Gate 2: disetujui (2026-12-24)
 
 | ID | Tugas | Pemilik | Status | Catatan |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@ Gate 1: disetujui (2026-12-24) · Gate 2: menunggu
 | T06 | Integrasi end-to-end (gabungkan `feat/backend` + `feat/frontend`, sambungkan UI ke Better Auth & API asli) | Backend + Frontend | DONE | Selesai 2026-12-24 di `feat/integration` (31/31 unit test lulus, 6/6 live PostgreSQL E2E checks lulus, `typecheck`/`lint`/`build` hijau, pushed ke GitHub) |
 | T07 | Audit QA (`docs/QA_REPORT.md`) | QA & Reviewer | DONE | Putaran 1 **LOLOS** (0 TINGGI, 0 SEDANG, 4 RENDAH tercatat) di branch `chore/qa` |
 | T08 | Review + Ringkasan PR (menuju Gate 2) | QA & Reviewer | DONE | Siap persetujuan Gate 2 manusia untuk merge `chore/qa` ke `main` (dengan merge commit `--no-ff`, bukan squash) |
-| T09 | `README.md` + panduan menjalankan & deploy | Koordinator | TODO | Menunggu persetujuan Gate 2 |
+| T09 | `README.md` + panduan menjalankan & deploy | Koordinator | DONE | Selesai 2026-12-24: `chore/qa` di-merge `--no-ff` ke `main`, `README.md` ditulis, seluruh perubahan di-push ke GitHub |
 
 ## Log keputusan
 - **2026-12-08 — Pivot ke Web-App & Stack Terbaru (Manusia):**
@@ -30,3 +30,7 @@ Gate 1: disetujui (2026-12-24) · Gate 2: menunggu
   - Gate 1 **disetujui** (PRD, ARCHITECTURE, OpenAPI, dan DESIGN v2.0 Tahap 0–4 beserta 4 aset visual + 24 ikon kustom terverifikasi).
   - **Autentikasi dikunci:** **Better Auth** (Prisma Adapter, mendukung Web Cookie & Bearer token siap Mobile APK).
   - **Grafik dikunci:** **Recharts** (mendukung `ComposedChart` untuk memadukan area chart gradient lembut + bar chart lembut sesuai Design Tokens dalam satu kartu dengan keterbacaan tinggi).
+- **2026-12-24 — Persetujuan Gate 2 & Rilis MVP v1.0 di `main` (Manusia):**
+  - Gate 2 **disetujui** setelah `docs/QA_REPORT.md` Putaran 1 meraih verdict **LOLOS** (0 TINGGI, 0 SEDANG, 4 RENDAH tercatat).
+  - Branch `chore/qa` di-merge ke `main` menggunakan `--no-ff` (merge commit) untuk menjaga riwayat commit atomik.
+  - `README.md` dengan panduan lokal & deploy produksi ditambahkan pada Fase 7 (`T09`).
