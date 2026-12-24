@@ -1,0 +1,479 @@
+"use client";
+
+import * as React from "react";
+import { useSession } from "@/lib/auth-client";
+import { decimalStringToCents } from "@/lib/money";
+import type {
+  Category,
+  CreateCategoryInput,
+  CreateTransactionInput,
+  CreateWalletInput,
+  DashboardSummary,
+  MonthlyCashFlowItem,
+  Transaction,
+  UpdateCategoryInput,
+  UpdateTransactionInput,
+  UpdateWalletInput,
+  User,
+  Wallet,
+} from "@/lib/types";
+
+export type MutationResult<T = void> =
+  | { ok: true; data: T }
+  | { ok: false; message: string };
+
+interface ApiErrorPayload {
+  error?: {
+    code?: string;
+    message?: string;
+  };
+}
+
+interface BackendDashboardSummary {
+  month: string;
+  totalBalance: string;
+  monthlyIncome: string;
+  monthlyExpense: string;
+  netCashflow: string;
+  byCategory: Array<{
+    categoryId: string;
+    categoryName: string;
+    color: string | null;
+    icon: string | null;
+    total: string;
+    percentage: number;
+  }>;
+  monthlySeries: Array<{
+    month: string;
+    label: string;
+    income: string;
+    expense: string;
+    net: string;
+  }>;
+  dailyCashFlow: Array<{
+    date: string;
+    income: string;
+    expense: string;
+  }>;
+  recentTransactions: Transaction[];
+}
+
+function getCurrentMonthKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function createEmptySummary(month: string): DashboardSummary {
+  return {
+    month,
+    totalBalance: "0.00",
+    totalIncome: "0.00",
+    totalExpense: "0.00",
+    netCashFlow: "0.00",
+    expenseByCategory: [],
+    dailyCashFlow: [],
+    recentTransactions: [],
+  };
+}
+
+async function apiRequest<T>(
+  url: string,
+  init?: RequestInit
+): Promise<MutationResult<T>> {
+  try {
+    const response = await fetch(url, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(init?.headers ?? {}),
+      },
+      credentials: "include",
+    });
+
+    if (response.status === 204) {
+      return { ok: true, data: undefined as T };
+    }
+
+    const json = (await response.json().catch(() => ({}))) as
+      | ({ data?: T } & ApiErrorPayload)
+      | undefined;
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        message:
+          json?.error?.message ||
+          `Permintaan gagal (HTTP ${response.status}).`,
+      };
+    }
+
+    return { ok: true, data: (json?.data ?? (undefined as T)) as T };
+  } catch {
+    return {
+      ok: false,
+      message: "Tidak dapat terhubung ke server. Periksa koneksi Anda.",
+    };
+  }
+}
+
+interface FinanceContextValue {
+  user: User;
+  isLoading: boolean;
+  error: string | null;
+  refreshData: () => Promise<void>;
+  selectedMonth: string;
+  setSelectedMonth: (month: string) => void;
+  wallets: Wallet[];
+  categories: Category[];
+  transactions: Transaction[];
+  summary: DashboardSummary;
+  monthlySeries: MonthlyCashFlowItem[];
+
+  // Modal controls
+  isTransactionModalOpen: boolean;
+  editingTransaction: Transaction | null;
+  openCreateTransactionModal: (defaultType?: "INCOME" | "EXPENSE") => void;
+  openEditTransactionModal: (tx: Transaction) => void;
+  closeTransactionModal: () => void;
+  defaultTransactionType: "INCOME" | "EXPENSE";
+
+  isReportsModalOpen: boolean;
+  openReportsModal: () => void;
+  closeReportsModal: () => void;
+
+  // Live REST API CRUD actions
+  createTransaction: (
+    input: CreateTransactionInput
+  ) => Promise<MutationResult<Transaction>>;
+  updateTransaction: (
+    id: string,
+    input: UpdateTransactionInput
+  ) => Promise<MutationResult<Transaction>>;
+  deleteTransaction: (id: string) => Promise<MutationResult<void>>;
+
+  createWallet: (input: CreateWalletInput) => Promise<MutationResult<Wallet>>;
+  updateWallet: (
+    id: string,
+    input: UpdateWalletInput
+  ) => Promise<MutationResult<Wallet>>;
+  deleteWallet: (id: string) => Promise<MutationResult<void>>;
+
+  createCategory: (
+    input: CreateCategoryInput
+  ) => Promise<MutationResult<Category>>;
+  updateCategory: (
+    id: string,
+    input: UpdateCategoryInput
+  ) => Promise<MutationResult<Category>>;
+  deleteCategory: (id: string) => Promise<MutationResult<void>>;
+}
+
+const FinanceContext = React.createContext<FinanceContextValue | null>(null);
+
+export function FinanceProvider({ children }: { children: React.ReactNode }) {
+  const { data: sessionData } = useSession();
+  const [selectedMonth, setSelectedMonth] = React.useState<string>(() =>
+    getCurrentMonthKey()
+  );
+  const [wallets, setWallets] = React.useState<Wallet[]>([]);
+  const [categories, setCategories] = React.useState<Category[]>([]);
+  const [transactions, setTransactions] = React.useState<Transaction[]>([]);
+  const [summary, setSummary] = React.useState<DashboardSummary>(() =>
+    createEmptySummary(getCurrentMonthKey())
+  );
+  const [monthlySeries, setMonthlySeries] = React.useState<MonthlyCashFlowItem[]>([]);
+  const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const [isTransactionModalOpen, setIsTransactionModalOpen] = React.useState(false);
+  const [editingTransaction, setEditingTransaction] = React.useState<Transaction | null>(null);
+  const [defaultTransactionType, setDefaultTransactionType] = React.useState<"INCOME" | "EXPENSE">(
+    "EXPENSE"
+  );
+  const [isReportsModalOpen, setIsReportsModalOpen] = React.useState(false);
+
+  const user = React.useMemo<User>(
+    () => ({
+      id: sessionData?.user?.id ?? "",
+      name: sessionData?.user?.name ?? "Pengguna MyFinancial",
+      email: sessionData?.user?.email ?? "",
+      createdAt:
+        sessionData?.user?.createdAt instanceof Date
+          ? sessionData.user.createdAt.toISOString()
+          : new Date().toISOString(),
+    }),
+    [sessionData]
+  );
+
+  const refreshData = React.useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
+    const [walletsRes, categoriesRes, txRes, summaryRes] = await Promise.all([
+      apiRequest<Wallet[]>("/api/v1/wallets"),
+      apiRequest<Category[]>("/api/v1/categories"),
+      apiRequest<Transaction[]>("/api/v1/transactions?limit=100"),
+      apiRequest<BackendDashboardSummary>(
+        `/api/v1/dashboard/summary?month=${encodeURIComponent(selectedMonth)}`
+      ),
+    ]);
+
+    if (!walletsRes.ok) {
+      setError(walletsRes.message);
+      setIsLoading(false);
+      return;
+    }
+
+    setWallets(walletsRes.data ?? []);
+    if (categoriesRes.ok) setCategories(categoriesRes.data ?? []);
+    if (txRes.ok) setTransactions(txRes.data ?? []);
+
+    if (summaryRes.ok && summaryRes.data) {
+      const s = summaryRes.data;
+      setSummary({
+        month: s.month,
+        totalBalance: s.totalBalance,
+        totalIncome: s.monthlyIncome,
+        totalExpense: s.monthlyExpense,
+        netCashFlow: s.netCashflow,
+        expenseByCategory: s.byCategory.map((item) => ({
+          categoryId: item.categoryId,
+          categoryName: item.categoryName,
+          color: item.color,
+          total: item.total,
+          percentage: item.percentage,
+        })),
+        dailyCashFlow: s.dailyCashFlow,
+        recentTransactions: s.recentTransactions,
+      });
+
+      const currentBalanceNum =
+        Number(decimalStringToCents(s.totalBalance)) / 100;
+      setMonthlySeries(
+        s.monthlySeries.map((item) => ({
+          monthKey: item.month,
+          label: item.label,
+          income: Number(decimalStringToCents(item.income)) / 100,
+          expense: Number(decimalStringToCents(item.expense)) / 100,
+          net: Number(decimalStringToCents(item.net)) / 100,
+          balance: currentBalanceNum,
+        }))
+      );
+    } else {
+      setSummary(createEmptySummary(selectedMonth));
+      setMonthlySeries([]);
+    }
+
+    setIsLoading(false);
+  }, [selectedMonth]);
+
+  React.useEffect(() => {
+    void refreshData();
+  }, [refreshData]);
+
+  const openCreateTransactionModal = React.useCallback(
+    (type: "INCOME" | "EXPENSE" = "EXPENSE") => {
+      setEditingTransaction(null);
+      setDefaultTransactionType(type);
+      setIsTransactionModalOpen(true);
+    },
+    []
+  );
+
+  const openEditTransactionModal = React.useCallback((tx: Transaction) => {
+    setEditingTransaction(tx);
+    setDefaultTransactionType(tx.type);
+    setIsTransactionModalOpen(true);
+  }, []);
+
+  const closeTransactionModal = React.useCallback(() => {
+    setIsTransactionModalOpen(false);
+    setEditingTransaction(null);
+  }, []);
+
+  const createTransaction = React.useCallback(
+    async (input: CreateTransactionInput): Promise<MutationResult<Transaction>> => {
+      const res = await apiRequest<Transaction>("/api/v1/transactions", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const updateTransaction = React.useCallback(
+    async (
+      id: string,
+      input: UpdateTransactionInput
+    ): Promise<MutationResult<Transaction>> => {
+      const res = await apiRequest<Transaction>(`/api/v1/transactions/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const deleteTransaction = React.useCallback(
+    async (id: string): Promise<MutationResult<void>> => {
+      const res = await apiRequest<void>(`/api/v1/transactions/${id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const createWallet = React.useCallback(
+    async (input: CreateWalletInput): Promise<MutationResult<Wallet>> => {
+      const res = await apiRequest<Wallet>("/api/v1/wallets", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const updateWallet = React.useCallback(
+    async (
+      id: string,
+      input: UpdateWalletInput
+    ): Promise<MutationResult<Wallet>> => {
+      const res = await apiRequest<Wallet>(`/api/v1/wallets/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const deleteWallet = React.useCallback(
+    async (id: string): Promise<MutationResult<void>> => {
+      const res = await apiRequest<void>(`/api/v1/wallets/${id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const createCategory = React.useCallback(
+    async (input: CreateCategoryInput): Promise<MutationResult<Category>> => {
+      const res = await apiRequest<Category>("/api/v1/categories", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const updateCategory = React.useCallback(
+    async (
+      id: string,
+      input: UpdateCategoryInput
+    ): Promise<MutationResult<Category>> => {
+      const res = await apiRequest<Category>(`/api/v1/categories/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const deleteCategory = React.useCallback(
+    async (id: string): Promise<MutationResult<void>> => {
+      const res = await apiRequest<void>(`/api/v1/categories/${id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const value = React.useMemo<FinanceContextValue>(
+    () => ({
+      user,
+      isLoading,
+      error,
+      refreshData,
+      selectedMonth,
+      setSelectedMonth,
+      wallets,
+      categories,
+      transactions,
+      summary,
+      monthlySeries,
+      isTransactionModalOpen,
+      editingTransaction,
+      openCreateTransactionModal,
+      openEditTransactionModal,
+      closeTransactionModal,
+      defaultTransactionType,
+      isReportsModalOpen,
+      openReportsModal: () => setIsReportsModalOpen(true),
+      closeReportsModal: () => setIsReportsModalOpen(false),
+      createTransaction,
+      updateTransaction,
+      deleteTransaction,
+      createWallet,
+      updateWallet,
+      deleteWallet,
+      createCategory,
+      updateCategory,
+      deleteCategory,
+    }),
+    [
+      user,
+      isLoading,
+      error,
+      refreshData,
+      selectedMonth,
+      wallets,
+      categories,
+      transactions,
+      summary,
+      monthlySeries,
+      isTransactionModalOpen,
+      editingTransaction,
+      openCreateTransactionModal,
+      openEditTransactionModal,
+      closeTransactionModal,
+      defaultTransactionType,
+      isReportsModalOpen,
+      createTransaction,
+      updateTransaction,
+      deleteTransaction,
+      createWallet,
+      updateWallet,
+      deleteWallet,
+      createCategory,
+      updateCategory,
+      deleteCategory,
+    ]
+  );
+
+  return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;
+}
+
+export function useFinance(): FinanceContextValue {
+  const ctx = React.useContext(FinanceContext);
+  if (!ctx) {
+    throw new Error("useFinance harus digunakan di dalam FinanceProvider.");
+  }
+  return ctx;
+}
