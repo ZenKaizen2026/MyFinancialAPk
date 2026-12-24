@@ -1,0 +1,36 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js
+/.next/
+/out/
+/build
+
+# Environment variables (jangan pernah commit rahasia!)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Testing & coverage
+/coverage
+/playwright-report
+/test-results
+
+# Logs & debug
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+
+# Arsip lokal & referensi mentah ukuran besar (tidak perlu membebani repo)
+/referensi/
+/referensi-old/
+/my_financial/
+/System intruction.md
