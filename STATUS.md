@@ -4,7 +4,7 @@
 > Proyek **MyFinancial** melakukan pivot tahap awal ke **Web-App** terlebih dahulu dengan arsitektur **Next.js (App Router) + React + TypeScript strict + Tailwind CSS + shadcn/ui + PostgreSQL + Prisma ORM (`Decimal`) + Zod + Auth.js/Better Auth**.
 > Dokumen di `.agents/` tetap dipakai sebagai panduan alur kerja tim agent (tanpa diubah); keputusan tech stack terbaru yang berlaku tercantum di `docs/PRD.md` dan `docs/ARCHITECTURE.md`.
 
-Fase saat ini: **Fase 4 — Integrasi End-to-End (T06)**
+Fase saat ini: **Fase 5 — Audit QA & Reviewer (T07)**
 Putaran perbaikan QA: 0 / 3
 Gate 1: disetujui (2026-12-24) · Gate 2: belum
 
@@ -15,8 +15,8 @@ Gate 1: disetujui (2026-12-24) · Gate 2: belum
 | T03 | Setup repo Git, Next.js, Docker Compose (PostgreSQL), Prisma, aset WebP/SVG, CI | Koordinator | DONE | Selesai 2026-12-24: Docker PostgreSQL (`:5433`) Healthy, migrasi `init` diterapkan, `typecheck`, `lint`, `vitest` (5/5), `next build` hijau, push ke GitHub |
 | T04 | Implementasi backend (`src/lib/auth.ts`, `src/lib/validations/`, `src/services/`, `src/actions/`, `src/app/api/v1/`) | Backend | DONE | Selesai 2026-12-24 di `feat/backend` (6 commit atomik, 25/25 unit test lulus, `typecheck`/`lint`/`build` hijau, pushed ke GitHub) |
 | T05 | Implementasi frontend (UI `shadcn/ui`, App Shell, Dashboard Bento, Recharts `ComposedChart`, Modal Akrilik, Landing 3D) | Frontend | DONE | Selesai 2026-12-24 di `feat/frontend` (7 commit atomik, 11/11 unit test lulus, `typecheck`/`lint`/`build` hijau, pushed ke GitHub) |
-| T06 | Integrasi end-to-end (gabungkan `feat/backend` + `feat/frontend`, sambungkan UI ke Better Auth & API asli) | Backend + Frontend | TODO | Siap mulai setelah review Fase 3 |
-| T07 | Audit QA (`docs/QA_REPORT.md`) | QA & Reviewer | TODO | Menunggu T06 |
+| T06 | Integrasi end-to-end (gabungkan `feat/backend` + `feat/frontend`, sambungkan UI ke Better Auth & API asli) | Backend + Frontend | DONE | Selesai 2026-12-24 di `feat/integration` (31/31 unit test lulus, 6/6 live PostgreSQL E2E checks lulus, `typecheck`/`lint`/`build` hijau, pushed ke GitHub) |
+| T07 | Audit QA (`docs/QA_REPORT.md`) | QA & Reviewer | TODO | Siap mulai di branch `chore/qa` |
 | T08 | Review + Pull Request | QA & Reviewer | TODO | Menunggu T07 verdict LOLOS |
 | T09 | `README.md` + deploy produksi | Koordinator | TODO | Menunggu persetujuan Gate 2 |
 
