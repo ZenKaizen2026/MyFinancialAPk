@@ -4,7 +4,7 @@
 > Proyek **MyFinancial** melakukan pivot tahap awal ke **Web-App** terlebih dahulu dengan arsitektur **Next.js (App Router) + React + TypeScript strict + Tailwind CSS + shadcn/ui + PostgreSQL + Prisma ORM (`Decimal`) + Zod + Auth.js/Better Auth**.
 > Dokumen di `.agents/` tetap dipakai sebagai panduan alur kerja tim agent (tanpa diubah); keputusan tech stack terbaru yang berlaku tercantum di `docs/PRD.md` dan `docs/ARCHITECTURE.md`.
 
-Fase saat ini: **Fase 2 — Setup Proyek (T03)**
+Fase saat ini: **Fase 3 — Implementasi Paralel (T04 Backend & T05 Frontend)**
 Putaran perbaikan QA: 0 / 3
 Gate 1: disetujui (2026-12-24) · Gate 2: belum
 
@@ -12,7 +12,7 @@ Gate 1: disetujui (2026-12-24) · Gate 2: belum
 |---|---|---|---|---|
 | T01 | Susun PRD (`docs/PRD.md`) | Koordinator | DONE | Selesai 2026-12-08, mencakup pivot Web-App Next.js & 3 fitur inti MVP |
 | T02 | Rancang arsitektur (`docs/ARCHITECTURE.md`), kontrak API (`docs/openapi.yaml`), & sistem desain (`docs/DESIGN.md`) | Arsitek | DONE | Selesai 2026-12-24 (`DESIGN.md` v2.0 Tahap 0–4 + 4 aset Nano Banana + 24 ikon kustom) |
-| T03 | Setup repo Git, Next.js, Docker Compose (PostgreSQL), Prisma, aset WebP/SVG, CI | Koordinator | DOING | Gate 1 disetujui; sedang setup pondasi proyek |
+| T03 | Setup repo Git, Next.js, Docker Compose (PostgreSQL), Prisma, aset WebP/SVG, CI | Koordinator | DONE | Selesai 2026-12-24: `prisma validate/generate`, `typecheck`, `lint`, `vitest` (5/5), `next build` hijau. *(Catatan: nyalakan Docker Desktop untuk menjalankan `docker compose up -d` & migrasi awal)* |
 | T04 | Implementasi backend (`prisma/`, `src/services/`, `src/actions/`, `src/app/api/`) | Backend | TODO | Menunggu T03 |
 | T05 | Implementasi frontend (UI shadcn/ui, Tailwind, Motion, Recharts, landing 3D) | Frontend | TODO | Menunggu T03 (bisa paralel dengan T04 pakai mock dari `openapi.yaml`) |
 | T06 | Integrasi end-to-end (sambungkan UI ke API & Server Actions asli) | Backend + Frontend | TODO | Menunggu T04 & T05 |

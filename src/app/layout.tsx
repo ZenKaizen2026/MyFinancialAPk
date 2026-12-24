@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import { Outfit } from "next/font/google";
+import { ThemeProvider } from "@/components/providers/theme-provider";
+import "./globals.css";
+
+const outfit = Outfit({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-outfit",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "MyFinancial — Pantau Keuangan Pribadi Lebih Tenang & Presisi",
+  description:
+    "Aplikasi pencatatan dan pemantauan keuangan pribadi modern dengan akurasi Decimal, multi-dompet, dan visualisasi arus kas.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="id" suppressHydrationWarning>
+      <body className={`${outfit.variable} font-sans antialiased`}>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          {children}
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
