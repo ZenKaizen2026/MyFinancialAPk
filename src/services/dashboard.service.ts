@@ -1,0 +1,259 @@
+import { TransactionType } from "@prisma/client";
+import {
+  centsToDecimalString,
+  decimalStringToCents,
+  sumDecimalStrings,
+} from "@/lib/money";
+import { prisma } from "@/lib/prisma";
+import { ServiceError } from "@/lib/service-error";
+import { type TransactionDTO } from "@/services/transaction.service";
+import { listWallets } from "@/services/wallet.service";
+
+export interface CategoryBreakdownItem {
+  categoryId: string;
+  categoryName: string;
+  color: string | null;
+  icon: string | null;
+  total: string;
+  percentage: number;
+}
+
+export interface MonthlySeriesItem {
+  month: string;
+  label: string;
+  income: string;
+  expense: string;
+  net: string;
+}
+
+export interface DailyCashflowItem {
+  date: string;
+  income: string;
+  expense: string;
+}
+
+export interface DashboardSummaryDTO {
+  month: string;
+  totalBalance: string;
+  monthlyIncome: string;
+  monthlyExpense: string;
+  netCashflow: string;
+  byCategory: CategoryBreakdownItem[];
+  monthlySeries: MonthlySeriesItem[];
+  dailyCashFlow: DailyCashflowItem[];
+  recentTransactions: TransactionDTO[];
+}
+
+const MONTH_LABELS_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+] as const;
+
+const MONTH_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+function resolveTargetMonth(month?: string): { year: number; monthIndex: number; key: string } {
+  if (!month) {
+    const now = new Date();
+    const year = now.getUTCFullYear();
+    const monthIndex = now.getUTCMonth();
+    const key = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+    return { year, monthIndex, key };
+  }
+
+  const match = MONTH_PATTERN.exec(month.trim());
+  if (!match) {
+    throw new ServiceError(
+      "VALIDATION_ERROR",
+      "Format bulan harus YYYY-MM (contoh: 2026-12).",
+      400,
+    );
+  }
+
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  return { year, monthIndex, key: `${match[1]}-${match[2]}` };
+}
+
+function formatMonthKey(date: Date): string {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return `${year}-${month}`;
+}
+
+function formatDateKey(date: Date): string {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export async function getDashboardSummary(
+  userId: string,
+  month?: string,
+): Promise<DashboardSummaryDTO> {
+  const target = resolveTargetMonth(month);
+
+  // Rentang 6 bulan terakhir (termasuk bulan target) untuk Recharts ComposedChart
+  const seriesStart = new Date(Date.UTC(target.year, target.monthIndex - 5, 1, 0, 0, 0, 0));
+  const targetEnd = new Date(Date.UTC(target.year, target.monthIndex + 1, 0, 23, 59, 59, 999));
+
+  const [wallets, windowTransactions, recentRaw] = await Promise.all([
+    listWallets(userId),
+    prisma.transaction.findMany({
+      where: {
+        userId,
+        date: {
+          gte: seriesStart,
+          lte: targetEnd,
+        },
+      },
+      include: {
+        category: { select: { id: true, name: true, color: true, icon: true } },
+      },
+      orderBy: { date: "asc" },
+    }),
+    prisma.transaction.findMany({
+      where: { userId },
+      include: {
+        wallet: { select: { name: true } },
+        category: { select: { name: true, color: true, icon: true } },
+      },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      take: 5,
+    }),
+  ]);
+
+  const totalBalance = sumDecimalStrings(wallets.map((w) => w.currentBalance));
+
+  // Siapkan bucket 6 bulan
+  const monthBuckets = new Map<string, { label: string; income: bigint; expense: bigint }>();
+  for (let offset = 5; offset >= 0; offset -= 1) {
+    const d = new Date(Date.UTC(target.year, target.monthIndex - offset, 1));
+    const key = formatMonthKey(d);
+    const label = MONTH_LABELS_ID[d.getUTCMonth()] ?? key;
+    monthBuckets.set(key, { label, income: 0n, expense: 0n });
+  }
+
+  let monthlyIncomeCents = 0n;
+  let monthlyExpenseCents = 0n;
+
+  const categoryTotals = new Map<
+    string,
+    { categoryId: string; categoryName: string; color: string | null; icon: string | null; total: bigint }
+  >();
+  const dailyTotals = new Map<string, { income: bigint; expense: bigint }>();
+
+  for (const tx of windowTransactions) {
+    const amountCents = decimalStringToCents(tx.amount.toString());
+    const txMonthKey = formatMonthKey(tx.date);
+
+    const monthBucket = monthBuckets.get(txMonthKey);
+    if (monthBucket) {
+      if (tx.type === TransactionType.INCOME) {
+        monthBucket.income += amountCents;
+      } else {
+        monthBucket.expense += amountCents;
+      }
+    }
+
+    if (txMonthKey === target.key) {
+      const dayKey = formatDateKey(tx.date);
+      const dayBucket = dailyTotals.get(dayKey) ?? { income: 0n, expense: 0n };
+
+      if (tx.type === TransactionType.INCOME) {
+        monthlyIncomeCents += amountCents;
+        dayBucket.income += amountCents;
+      } else {
+        monthlyExpenseCents += amountCents;
+        dayBucket.expense += amountCents;
+
+        const existingCat = categoryTotals.get(tx.category.id);
+        if (existingCat) {
+          existingCat.total += amountCents;
+        } else {
+          categoryTotals.set(tx.category.id, {
+            categoryId: tx.category.id,
+            categoryName: tx.category.name,
+            color: tx.category.color,
+            icon: tx.category.icon,
+            total: amountCents,
+          });
+        }
+      }
+
+      dailyTotals.set(dayKey, dayBucket);
+    }
+  }
+
+  const byCategory: CategoryBreakdownItem[] = Array.from(categoryTotals.values())
+    .sort((a, b) => (b.total > a.total ? 1 : b.total < a.total ? -1 : 0))
+    .map((item) => {
+      const percentage =
+        monthlyExpenseCents > 0n
+          ? Number((item.total * 1000n) / monthlyExpenseCents) / 10
+          : 0;
+      return {
+        categoryId: item.categoryId,
+        categoryName: item.categoryName,
+        color: item.color,
+        icon: item.icon,
+        total: centsToDecimalString(item.total),
+        percentage,
+      };
+    });
+
+  const monthlySeries: MonthlySeriesItem[] = Array.from(monthBuckets.entries()).map(
+    ([monthKey, bucket]) => ({
+      month: monthKey,
+      label: bucket.label,
+      income: centsToDecimalString(bucket.income),
+      expense: centsToDecimalString(bucket.expense),
+      net: centsToDecimalString(bucket.income - bucket.expense),
+    }),
+  );
+
+  const dailyCashFlow: DailyCashflowItem[] = Array.from(dailyTotals.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, bucket]) => ({
+      date,
+      income: centsToDecimalString(bucket.income),
+      expense: centsToDecimalString(bucket.expense),
+    }));
+
+  const recentTransactions: TransactionDTO[] = recentRaw.map((tx) => ({
+    id: tx.id,
+    walletId: tx.walletId,
+    walletName: tx.wallet.name,
+    categoryId: tx.categoryId,
+    categoryName: tx.category.name,
+    categoryColor: tx.category.color,
+    categoryIcon: tx.category.icon,
+    type: tx.type,
+    amount: centsToDecimalString(decimalStringToCents(tx.amount.toString())),
+    date: tx.date.toISOString(),
+    note: tx.note,
+    createdAt: tx.createdAt.toISOString(),
+  }));
+
+  return {
+    month: target.key,
+    totalBalance,
+    monthlyIncome: centsToDecimalString(monthlyIncomeCents),
+    monthlyExpense: centsToDecimalString(monthlyExpenseCents),
+    netCashflow: centsToDecimalString(monthlyIncomeCents - monthlyExpenseCents),
+    byCategory,
+    monthlySeries,
+    dailyCashFlow,
+    recentTransactions,
+  };
+}

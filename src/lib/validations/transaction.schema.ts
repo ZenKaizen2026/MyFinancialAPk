@@ -1,0 +1,81 @@
+import { z } from "zod";
+import { decimalStringToCents } from "@/lib/money";
+import { transactionTypeSchema } from "@/lib/validations/category.schema";
+
+const POSITIVE_DECIMAL_REGEX = /^\d+(?:\.\d{1,2})?$/;
+const ISO_DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Nominal transaksi wajib berupa string desimal positif (> 0), mis. "150000.00".
+ */
+export const positiveDecimalStringSchema = z
+  .string()
+  .trim()
+  .regex(
+    POSITIVE_DECIMAL_REGEX,
+    "Format nominal harus berupa string desimal positif valid (mis. 150000.00).",
+  )
+  .refine((val) => decimalStringToCents(val) > 0n, {
+    message: "Nominal transaksi harus lebih besar dari 0.",
+  });
+
+const dateInputSchema = z
+  .string()
+  .trim()
+  .min(1, "Tanggal transaksi wajib diisi.")
+  .refine((val) => !Number.isNaN(Date.parse(val)), {
+    message: "Format tanggal tidak valid.",
+  });
+
+export const createTransactionSchema = z.object({
+  walletId: z.string().trim().min(1, "Dompet wajib dipilih."),
+  categoryId: z.string().trim().min(1, "Kategori wajib dipilih."),
+  type: transactionTypeSchema,
+  amount: positiveDecimalStringSchema,
+  date: dateInputSchema,
+  note: z.string().trim().max(255, "Catatan maksimal 255 karakter.").nullable().optional(),
+});
+
+export const updateTransactionSchema = z
+  .object({
+    walletId: z.string().trim().min(1, "Dompet tidak valid.").optional(),
+    categoryId: z.string().trim().min(1, "Kategori tidak valid.").optional(),
+    type: transactionTypeSchema.optional(),
+    amount: positiveDecimalStringSchema.optional(),
+    date: dateInputSchema.optional(),
+    note: z.string().trim().max(255, "Catatan maksimal 255 karakter.").nullable().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Minimal satu field harus diisi untuk memperbarui transaksi.",
+  });
+
+const filterDateSchema = z
+  .string()
+  .trim()
+  .refine((val) => ISO_DATE_ONLY_REGEX.test(val) || !Number.isNaN(Date.parse(val)), {
+    message: "Format tanggal filter tidak valid (gunakan YYYY-MM-DD atau ISO 8601).",
+  });
+
+export const transactionFilterSchema = z.object({
+  from: filterDateSchema.optional(),
+  to: filterDateSchema.optional(),
+  startDate: filterDateSchema.optional(),
+  endDate: filterDateSchema.optional(),
+  walletId: z.string().trim().min(1).optional(),
+  categoryId: z.string().trim().min(1).optional(),
+  type: transactionTypeSchema.optional(),
+  search: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const dashboardMonthSchema = z
+  .string()
+  .trim()
+  .regex(MONTH_REGEX, "Format bulan harus YYYY-MM (contoh: 2026-12).")
+  .optional();
+
+export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
+export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
+export type TransactionFilterInput = z.infer<typeof transactionFilterSchema>;
