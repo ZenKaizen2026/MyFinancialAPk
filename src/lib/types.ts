@@ -1,0 +1,237 @@
+import type { MyFinancialIconName } from "@/components/icons/my-financial-icon";
+
+/**
+ * Tipe data Frontend sesuai kontrak resmi `docs/openapi.yaml`.
+ * Semua nominal uang bertipe `DecimalString` (string desimal, mis. "150000.00").
+ */
+export type DecimalString = string;
+
+export type WalletType = "CASH" | "BANK" | "EWALLET" | "OTHER";
+
+export type TransactionType = "INCOME" | "EXPENSE";
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface Wallet {
+  id: string;
+  name: string;
+  type: WalletType;
+  initialBalance: DecimalString;
+  currentBalance: DecimalString;
+  currency: string;
+  color: string | null;
+  icon: MyFinancialIconName | string | null;
+  createdAt: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  type: TransactionType;
+  icon: MyFinancialIconName | string | null;
+  color: string | null;
+  isDefault: boolean;
+}
+
+export interface Transaction {
+  id: string;
+  walletId: string;
+  walletName: string;
+  categoryId: string;
+  categoryName: string;
+  type: TransactionType;
+  amount: DecimalString;
+  date: string;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface DailyCashFlowPoint {
+  date: string;
+  income: DecimalString;
+  expense: DecimalString;
+}
+
+export interface ExpenseByCategoryItem {
+  categoryId: string;
+  categoryName: string;
+  color: string | null;
+  total: DecimalString;
+  percentage: number;
+}
+
+export interface DashboardSummary {
+  month: string;
+  totalBalance: DecimalString;
+  totalIncome: DecimalString;
+  totalExpense: DecimalString;
+  netCashFlow: DecimalString;
+  dailyCashFlow: DailyCashFlowPoint[];
+  expenseByCategory: ExpenseByCategoryItem[];
+  recentTransactions: Transaction[];
+}
+
+export interface MonthlyCashFlowItem {
+  monthKey: string;
+  label: string;
+  income: number;
+  expense: number;
+  net: number;
+  balance: number;
+}
+
+export interface CreateTransactionInput {
+  walletId: string;
+  categoryId: string;
+  type: TransactionType;
+  amount: DecimalString;
+  date: string;
+  note?: string | null;
+}
+
+export interface UpdateTransactionInput {
+  walletId?: string;
+  categoryId?: string;
+  type?: TransactionType;
+  amount?: DecimalString;
+  date?: string;
+  note?: string | null;
+}
+
+export interface CreateWalletInput {
+  name: string;
+  type: WalletType;
+  initialBalance: DecimalString;
+  currency?: string;
+  color?: string | null;
+  icon?: MyFinancialIconName | null;
+}
+
+export interface UpdateWalletInput {
+  name?: string;
+  type?: WalletType;
+  initialBalance?: DecimalString;
+  color?: string | null;
+  icon?: MyFinancialIconName | null;
+}
+
+export interface CreateCategoryInput {
+  name: string;
+  type: TransactionType;
+  icon?: MyFinancialIconName | null;
+  color?: string | null;
+}
+
+export interface UpdateCategoryInput {
+  name?: string;
+  icon?: MyFinancialIconName | null;
+  color?: string | null;
+}
+
+const VALID_CUSTOM_ICONS = new Set<MyFinancialIconName>([
+  "nav-dashboard",
+  "nav-transactions",
+  "nav-cashflow",
+  "nav-wallets",
+  "nav-expenses",
+  "nav-reports",
+  "nav-ai-assistant",
+  "nav-recommendations",
+  "act-add-plus",
+  "act-calendar",
+  "act-notification",
+  "act-settings",
+  "act-sun",
+  "act-moon",
+  "act-download",
+  "act-logout",
+  "cat-salary",
+  "cat-food",
+  "cat-transport",
+  "cat-bills",
+  "cat-shopping",
+  "cat-health",
+  "wallet-bank",
+  "wallet-ewallet",
+]);
+
+export function resolveWalletIcon(
+  type: WalletType,
+  icon?: string | null
+): MyFinancialIconName {
+  if (icon && VALID_CUSTOM_ICONS.has(icon as MyFinancialIconName)) {
+    return icon as MyFinancialIconName;
+  }
+  switch (type) {
+    case "BANK":
+      return "wallet-bank";
+    case "EWALLET":
+      return "wallet-ewallet";
+    case "CASH":
+    case "OTHER":
+    default:
+      return "nav-wallets";
+  }
+}
+
+export function resolveCategoryIcon(
+  categoryName: string,
+  icon?: string | null
+): MyFinancialIconName {
+  if (icon && VALID_CUSTOM_ICONS.has(icon as MyFinancialIconName)) {
+    return icon as MyFinancialIconName;
+  }
+  const lower = categoryName.toLowerCase();
+  if (lower.includes("gaji") || lower.includes("bonus") || lower.includes("freelance")) {
+    return "cat-salary";
+  }
+  if (lower.includes("makan") || lower.includes("kopi") || lower.includes("minum")) {
+    return "cat-food";
+  }
+  if (lower.includes("transport") || lower.includes("bensin") || lower.includes("ojek")) {
+    return "cat-transport";
+  }
+  if (lower.includes("tagihan") || lower.includes("listrik") || lower.includes("internet") || lower.includes("sewa")) {
+    return "cat-bills";
+  }
+  if (lower.includes("belanja") || lower.includes("hiburan")) {
+    return "cat-shopping";
+  }
+  if (lower.includes("kesehatan") || lower.includes("obat") || lower.includes("dokter")) {
+    return "cat-health";
+  }
+  return "nav-expenses";
+}
+
+export const WALLET_TYPE_LABELS: Record<WalletType, string> = {
+  CASH: "Tunai",
+  BANK: "Rekening Bank",
+  EWALLET: "E-Wallet",
+  OTHER: "Lainnya",
+};
+
+export function formatShortDateID(isoDate: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+export function formatMonthLabelID(monthKey: string): string {
+  const [yearStr, monthStr] = monthKey.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  if (!year || !month) return monthKey;
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, month - 1, 1));
+}
