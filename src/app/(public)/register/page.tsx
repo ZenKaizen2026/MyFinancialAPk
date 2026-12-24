@@ -9,16 +9,18 @@ import { toast } from "sonner";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/input";
+import { signUp } from "@/lib/auth-client";
 import {
   registerFormSchema,
   type RegisterFormValues,
 } from "@/lib/validations";
 
 /**
- * Halaman Registrasi (`/register`) dengan kartu `.surface-acrylic` + React Hook Form + Zod.
+ * Halaman Registrasi (`/register`) dengan kartu `.surface-acrylic` + React Hook Form + Zod + Better Auth.
  */
 export default function RegisterPage() {
   const router = useRouter();
+  const [serverError, setServerError] = React.useState<string | null>(null);
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerFormSchema),
@@ -30,11 +32,29 @@ export default function RegisterPage() {
   });
 
   const onSubmit = async (values: RegisterFormValues) => {
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    toast.success("Akun berhasil dibuat!", {
-      description: `Selamat bergabung, ${values.name}. Kategori bawaan sudah siap digunakan.`,
-    });
-    router.push("/dashboard");
+    setServerError(null);
+    try {
+      const result = await signUp.email({
+        name: values.name.trim(),
+        email: values.email.trim().toLowerCase(),
+        password: values.password,
+      });
+
+      if (result.error) {
+        setServerError(
+          result.error.message || "Gagal mendaftarkan akun. Email mungkin sudah terdaftar."
+        );
+        return;
+      }
+
+      toast.success("Akun berhasil dibuat!", {
+        description: `Selamat bergabung, ${values.name}. 7 kategori bawaan sudah disiapkan.`,
+      });
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setServerError("Gagal terhubung ke server. Coba lagi beberapa saat.");
+    }
   };
 
   return (
@@ -63,6 +83,15 @@ export default function RegisterPage() {
             Mulai kelola dompet dan arus kas pribadimu secara gratis.
           </p>
         </div>
+
+        {serverError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-[var(--radius-input)] bg-[var(--expense-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--expense)]"
+          >
+            {serverError}
+          </div>
+        )}
 
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div>

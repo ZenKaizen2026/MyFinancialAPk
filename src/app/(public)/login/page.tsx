@@ -9,10 +9,11 @@ import { toast } from "sonner";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/input";
+import { signIn } from "@/lib/auth-client";
 import { loginFormSchema, type LoginFormValues } from "@/lib/validations";
 
 /**
- * Halaman Login (`/login`) dengan kartu `.surface-acrylic` + React Hook Form + Zod.
+ * Halaman Login (`/login`) dengan kartu `.surface-acrylic` + React Hook Form + Zod + Better Auth.
  */
 export default function LoginPage() {
   const router = useRouter();
@@ -21,24 +22,34 @@ export default function LoginPage() {
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
     defaultValues: {
-      email: "rifky@myfinancial.id",
+      email: "",
       password: "",
     },
   });
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    try {
+      const result = await signIn.email({
+        email: values.email.trim().toLowerCase(),
+        password: values.password,
+      });
 
-    if (!values.email.includes("@")) {
-      setServerError("Email atau password tidak sesuai.");
-      return;
+      if (result.error) {
+        setServerError(
+          result.error.message || "Email atau password tidak sesuai."
+        );
+        return;
+      }
+
+      toast.success("Selamat datang kembali!", {
+        description: `Masuk sebagai ${values.email}`,
+      });
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setServerError("Gagal terhubung ke server. Coba lagi beberapa saat.");
     }
-
-    toast.success("Selamat datang kembali!", {
-      description: `Masuk sebagai ${values.email}`,
-    });
-    router.push("/dashboard");
   };
 
   return (

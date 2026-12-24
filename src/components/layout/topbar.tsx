@@ -9,6 +9,7 @@ import { MyFinancialIcon } from "@/components/icons/my-financial-icon";
 import { useFinance } from "@/components/providers/finance-provider";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { signOut } from "@/lib/auth-client";
 import { formatIDR } from "@/lib/money";
 
 function getInitials(name: string): string {
@@ -43,10 +44,16 @@ export function Topbar() {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setProfileOpen(false);
-    toast.success("Berhasil keluar dari sesi demo.");
+    try {
+      await signOut();
+      toast.success("Berhasil keluar dari akun.");
+    } catch {
+      toast.error("Gagal memutus sesi, mengarahkan ke halaman masuk.");
+    }
     router.push("/login");
+    router.refresh();
   };
 
   return (
