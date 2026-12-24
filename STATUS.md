@@ -12,9 +12,9 @@ Gate 1: disetujui (2026-12-24) · Gate 2: belum
 |---|---|---|---|---|
 | T01 | Susun PRD (`docs/PRD.md`) | Koordinator | DONE | Selesai 2026-12-08, mencakup pivot Web-App Next.js & 3 fitur inti MVP |
 | T02 | Rancang arsitektur (`docs/ARCHITECTURE.md`), kontrak API (`docs/openapi.yaml`), & sistem desain (`docs/DESIGN.md`) | Arsitek | DONE | Selesai 2026-12-24 (`DESIGN.md` v2.0 Tahap 0–4 + 4 aset Nano Banana + 24 ikon kustom) |
-| T03 | Setup repo Git, Next.js, Docker Compose (PostgreSQL), Prisma, aset WebP/SVG, CI | Koordinator | DONE | Selesai 2026-12-24: `prisma validate/generate`, `typecheck`, `lint`, `vitest` (5/5), `next build` hijau. *(Catatan: nyalakan Docker Desktop untuk menjalankan `docker compose up -d` & migrasi awal)* |
-| T04 | Implementasi backend (`prisma/`, `src/services/`, `src/actions/`, `src/app/api/`) | Backend | TODO | Menunggu T03 |
-| T05 | Implementasi frontend (UI shadcn/ui, Tailwind, Motion, Recharts, landing 3D) | Frontend | TODO | Menunggu T03 (bisa paralel dengan T04 pakai mock dari `openapi.yaml`) |
+| T03 | Setup repo Git, Next.js, Docker Compose (PostgreSQL), Prisma, aset WebP/SVG, CI | Koordinator | DONE | Selesai 2026-12-24: Docker PostgreSQL (`:5433`) Healthy, migrasi `init` diterapkan, `typecheck`, `lint`, `vitest` (5/5), `next build` hijau, push ke GitHub |
+| T04 | Implementasi backend (`src/lib/auth.ts`, `src/lib/validations/`, `src/services/`, `src/actions/`, `src/app/api/v1/`) | Backend | DOING | Berjalan paralel di branch `feat/backend` |
+| T05 | Implementasi frontend (UI `shadcn/ui`, App Shell, Dashboard Bento, Recharts `ComposedChart`, Modal Akrilik, Landing 3D) | Frontend | DOING | Berjalan paralel di branch `feat/frontend` |
 | T06 | Integrasi end-to-end (sambungkan UI ke API & Server Actions asli) | Backend + Frontend | TODO | Menunggu T04 & T05 |
 | T07 | Audit QA (`docs/QA_REPORT.md`) | QA & Reviewer | TODO | Menunggu T06 |
 | T08 | Review + Pull Request | QA & Reviewer | TODO | Menunggu T07 verdict LOLOS |
