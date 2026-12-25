@@ -131,7 +131,7 @@ export default function LandingPage() {
           {/* 3 Kartu Fitur Inti MVP — Gaya Inset Media Non-Putih (Design Tokens) */}
           <section aria-label="Fitur Utama MVP" className="space-y-8">
             <div className="max-w-2xl">
-              <p className="text-xs font-medium uppercase tracking-[0.08em] text-[var(--primary)]">
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--primary)]">
                 Dirancang untuk Kejelasan
               </p>
               <h2 className="mt-1.5 text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[var(--foreground)]">
@@ -162,7 +162,7 @@ export default function LandingPage() {
 
                   {/* Editorial Highlight Copy */}
                   <div className="px-3 pt-4 pb-3 space-y-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--primary)]">
                       {feat.label}
                     </p>
                     <p className="text-base sm:text-[17px] leading-[1.45] tracking-[-0.01em] text-[var(--muted-foreground)]">
