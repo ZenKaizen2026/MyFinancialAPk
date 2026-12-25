@@ -122,9 +122,4 @@ Seluruh endpoint privat memerlukan Cookie sesi Better Auth atau header `Authoriz
 
 ## Dokumentasi Proyek
 
-- [PRD (`docs/PRD.md`)](docs/PRD.md)
-- [Arsitektur & ERD (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)
-- [Kontrak REST API (`docs/openapi.yaml`)](docs/openapi.yaml)
-- [Sistem Desain v2.0 (`docs/DESIGN.md`)](docs/DESIGN.md)
-- [Laporan QA Putaran 1 (`docs/QA_REPORT.md`)](docs/QA_REPORT.md)
-- [Roadmap Pasca-Deploy (`ROADMAP_POST_DEPLOY.md`)](ROADMAP_POST_DEPLOY.md)
+- [Product Requirements Document (`docs/PRD.md`)](docs/PRD.md)

@@ -1,43 +1,63 @@
+import Image from "next/image";
 import Link from "next/link";
 import { MyFinancialIcon } from "@/components/icons/my-financial-icon";
 import { HeroStageLoader } from "@/components/landing/hero-stage-loader";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-const MVP_FEATURES = [
+interface LandingFeatureCard {
+  label: string;
+  image: string;
+  imageAlt: string;
+  prefix: string;
+  emphasis1: string;
+  middle: string;
+  emphasis2: string;
+}
+
+const MVP_FEATURES: LandingFeatureCard[] = [
   {
-    icon: "nav-wallets" as const,
-    title: "Multi-Dompet & Rekening",
-    description:
-      "Pantau saldo BCA, e-wallet GoPay, hingga dompet tunai secara terpadu dengan akurasi Decimal tanpa selisih koma.",
+    label: "01 · MULTI-DOMPET",
+    image: "/images/feature-multi-dompet.webp",
+    imageAlt: "Ilustrasi pengelolaan multi-dompet dan rekening MyFinancial",
+    prefix: "Pantau ",
+    emphasis1: "BCA, GoPay, dan tunai",
+    middle: " dalam satu tempat dengan ",
+    emphasis2: "akurasi Decimal.",
   },
   {
-    icon: "nav-cashflow" as const,
-    title: "Visualisasi Arus Kas",
-    description:
-      "Pahami perbandingan pemasukan, pengeluaran, dan surplus bulanan lewat grafik interaktif yang tenang dan mudah dibaca.",
+    label: "02 · ARUS KAS",
+    image: "/images/feature-cashflow.webp",
+    imageAlt: "Ilustrasi visualisasi arus kas dan grafik keuangan MyFinancial",
+    prefix: "Baca tren ",
+    emphasis1: "pemasukan dan pengeluaran",
+    middle: " bulanan lewat grafik yang ",
+    emphasis2: "tenang & jelas.",
   },
   {
-    icon: "nav-reports" as const,
-    title: "Kategori & Laporan Akrilik",
-    description:
-      "Kelompokkan transaksi harian dengan kategori kustom Indonesia dan tinjau ringkasan keuangan kapan saja.",
+    label: "03 · KATEGORI & LAPORAN",
+    image: "/images/feature-kategori-laporan.webp",
+    imageAlt: "Ilustrasi pengelompokan kategori dan laporan keuangan MyFinancial",
+    prefix: "Kelompokkan ",
+    emphasis1: "kategori harianmu",
+    middle: " dan tinjau ringkasan saldo ",
+    emphasis2: "kapan saja.",
   },
 ];
 
 /**
- * Landing Page MyFinancial (`/`) sesuai `docs/DESIGN.md` Tahap 4.6.
- * Memuat stage 3D/interaktif secara lazy-load (`ssr: false`) dengan fallback gambar statis `.webp`.
+ * Landing Page MyFinancial (`/`) — Revisi Day 1 Pasca-Deploy:
+ * - Hero terpusat vertikal: Judul → Stage 3D Lazy-Load → Deskripsi → CTA.
+ * - 3 Kartu Fitur bergaya inset-media non-putih berbasis Design Tokens (`--surface-subtle` & `--bg-canvas`).
  */
 export default function LandingPage() {
   return (
     <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--foreground)] overflow-x-clip">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[680px] bg-canvas-wash"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[720px] bg-canvas-wash"
       />
 
       <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
@@ -72,24 +92,25 @@ export default function LandingPage() {
           </div>
         </header>
 
-        {/* Hero Section (2 Kolom) */}
-        <main className="py-10 sm:py-16 space-y-16 sm:space-y-24">
-          <section className="grid grid-cols-1 lg:grid-cols-12 items-center gap-10">
-            <div className="lg:col-span-6 space-y-6">
-              <Badge variant="income" className="px-3 py-1 text-xs">
-                Keuangan Pribadi Modern • IDR Presisi
-              </Badge>
+        {/* Hero Section (Terpusat Vertikal) */}
+        <main className="py-10 sm:py-14 space-y-20 sm:space-y-24">
+          <section className="mx-auto flex max-w-4xl flex-col items-center text-center space-y-8">
+            <h1 className="max-w-3xl text-4xl sm:text-5xl lg:text-[56px] font-semibold tracking-[-0.025em] leading-[1.1] text-[var(--foreground)]">
+              Pantau Arus Kas &amp; Saldo Lebih Tenang
+            </h1>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-[-0.025em] leading-[1.1] text-[var(--foreground)]">
-                Pantau Arus Kas &amp; Saldo Lebih Tenang
-              </h1>
+            {/* Stage 3D/Interaktif Lazy-Loaded di Tengah */}
+            <div className="w-full max-w-2xl mx-auto">
+              <HeroStageLoader />
+            </div>
 
-              <p className="max-w-xl text-base sm:text-lg text-[var(--foreground-secondary)] leading-relaxed">
+            <div className="flex flex-col items-center space-y-6">
+              <p className="max-w-2xl text-base sm:text-lg text-[var(--foreground-secondary)] leading-relaxed">
                 Catat pemasukan, pengeluaran, dan saldo lintas dompet dalam satu
                 dashboard bersih yang nyaman dipandang di Light maupun Dark Mode.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-center gap-3">
                 <Link
                   href="/register"
                   className={cn(buttonVariants({ variant: "primary", size: "lg" }))}
@@ -104,31 +125,11 @@ export default function LandingPage() {
                   <span>Lihat Demo Dashboard</span>
                 </Link>
               </div>
-
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs sm:text-sm text-[var(--muted-foreground)]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-[var(--primary)]" />
-                  Akurasi Decimal (15,2)
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-[var(--primary)]" />
-                  Multi-Dompet IDR
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-[var(--primary)]" />
-                  Light &amp; Dark Mode
-                </span>
-              </div>
-            </div>
-
-            {/* Stage 3D/Interaktif Lazy-Loaded */}
-            <div className="lg:col-span-6">
-              <HeroStageLoader />
             </div>
           </section>
 
-          {/* 3 Kartu Fitur Inti MVP */}
-          <section aria-label="Fitur Utama MVP" className="space-y-6">
+          {/* 3 Kartu Fitur Inti MVP — Gaya Inset Media Non-Putih (Design Tokens) */}
+          <section aria-label="Fitur Utama MVP" className="space-y-8">
             <div className="max-w-2xl">
               <p className="text-xs font-medium uppercase tracking-[0.08em] text-[var(--primary)]">
                 Dirancang untuk Kejelasan
@@ -138,19 +139,44 @@ export default function LandingPage() {
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               {MVP_FEATURES.map((feat) => (
-                <Card key={feat.title} variant="acrylic" className="space-y-3.5">
-                  <span className="flex size-12 items-center justify-center rounded-[var(--radius-inner)] bg-[var(--primary-soft)] text-[var(--primary)]">
-                    <MyFinancialIcon name={feat.icon} size={24} />
-                  </span>
-                  <h3 className="text-lg font-medium text-[var(--foreground)]">
-                    {feat.title}
-                  </h3>
-                  <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">
-                    {feat.description}
-                  </p>
-                </Card>
+                <article
+                  key={feat.label}
+                  className="group flex flex-col rounded-[28px] p-3 bg-[linear-gradient(180deg,var(--surface-subtle)_0%,var(--bg-canvas)_100%)] border border-[var(--glass-pill-border)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] transition-all duration-200 hover:-translate-y-0.5"
+                >
+                  {/* Inset Media Window (16:10) */}
+                  <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[20px] border border-[var(--border-subtle)] bg-[var(--surface-hover)]">
+                    <Image
+                      src={feat.image}
+                      alt={feat.imageAlt}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded-[20px] ring-1 ring-inset ring-white/35 dark:ring-white/10"
+                    />
+                  </div>
+
+                  {/* Editorial Highlight Copy */}
+                  <div className="px-3 pt-4 pb-3 space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
+                      {feat.label}
+                    </p>
+                    <p className="text-base sm:text-[17px] leading-[1.45] tracking-[-0.01em] text-[var(--muted-foreground)]">
+                      {feat.prefix}
+                      <strong className="font-semibold text-[var(--foreground)]">
+                        {feat.emphasis1}
+                      </strong>
+                      {feat.middle}
+                      <strong className="font-semibold text-[var(--foreground)]">
+                        {feat.emphasis2}
+                      </strong>
+                    </p>
+                  </div>
+                </article>
               ))}
             </div>
           </section>
