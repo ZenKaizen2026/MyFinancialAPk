@@ -134,6 +134,7 @@ export default function TransactionsPage() {
             onValueChange={setTypeFilter}
             options={TYPE_TABS}
             aria-label="Filter tipe transaksi"
+            className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex"
           />
 
           <div className="w-full sm:w-44">
@@ -166,13 +167,13 @@ export default function TransactionsPage() {
             </Select>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:flex items-center gap-2 w-full sm:w-auto">
             <Input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               aria-label="Tanggal mulai"
-              className="w-full sm:w-36"
+              className="w-full min-w-0 sm:w-36"
             />
             <span className="text-xs text-[var(--muted-foreground)]">s/d</span>
             <Input
@@ -180,7 +181,7 @@ export default function TransactionsPage() {
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
               aria-label="Tanggal akhir"
-              className="w-full sm:w-36"
+              className="w-full min-w-0 sm:w-36"
             />
           </div>
 
