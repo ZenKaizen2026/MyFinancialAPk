@@ -54,22 +54,22 @@ class WebGLErrorBoundary extends React.Component<
 
 function StaticHeroFallback() {
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-[var(--radius-modal)]">
+    <div className="relative h-full w-full overflow-hidden [mask-image:radial-gradient(ellipse_74%_72%_at_50%_50%,black_52%,transparent_100%)]">
       <Image
         src="/images/hero-3d-fallback-light.webp"
         alt="Pratinjau 3D antarmuka MyFinancial bergaya kaca akrilik"
         fill
         priority
-        sizes="(max-width: 1024px) 100vw, 672px"
-        className="object-cover dark:hidden"
+        sizes="(max-width: 1024px) 100vw, 896px"
+        className="object-contain dark:hidden"
       />
       <Image
         src="/images/hero-3d-fallback-dark.webp"
         alt="Pratinjau 3D antarmuka MyFinancial Dark Mode"
         fill
         priority
-        sizes="(max-width: 1024px) 100vw, 672px"
-        className="hidden object-cover dark:block"
+        sizes="(max-width: 1024px) 100vw, 896px"
+        className="hidden object-contain dark:block"
       />
     </div>
   );
@@ -164,7 +164,7 @@ function ParallaxSceneRig({ theme, reducedMotion }: SceneContentProps) {
       </Environment>
 
       {/* Main Isometric Dashboard Group */}
-      <group ref={rigRef} scale={0.76} position={[0, -0.15, 0]}>
+      <group ref={rigRef} scale={0.78} position={[0, -0.12, 0]}>
         <DashboardPanels materials={materials} reducedMotion={reducedMotion} />
       </group>
     </>
@@ -193,7 +193,7 @@ export default function HeroScene3D() {
 
   return (
     <div
-      className="relative aspect-[16/10] w-full overflow-hidden rounded-[var(--radius-modal)] border border-[var(--glass-pill-border)] shadow-[var(--shadow-acrylic)] select-none bg-[radial-gradient(circle_at_50%_35%,#f2fbf9_0%,#d4ece7_58%,#bfe0da_100%)] dark:bg-[radial-gradient(circle_at_50%_35%,#0f3830_0%,#08221e_55%,#061a17_100%)]"
+      className="relative h-[320px] sm:h-[400px] lg:h-[440px] w-full select-none bg-transparent"
       aria-label="Visualisasi 3D interaktif dashboard kaca akrilik MyFinancial"
     >
       <WebGLErrorBoundary fallback={<StaticHeroFallback />}>
@@ -219,14 +219,6 @@ export default function HeroScene3D() {
           </Canvas>
         </React.Suspense>
       </WebGLErrorBoundary>
-
-      {/* Subtle interactive hint badge */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-3 right-3 rounded-[var(--radius-pill)] border border-[var(--glass-pill-border)] bg-[var(--glass-pill-bg)] px-3 py-1 text-[10px] font-mono uppercase tracking-[0.08em] text-[var(--muted-foreground)] backdrop-blur-md"
-      >
-        Interactive 3D · Hover Panels
-      </div>
     </div>
   );
 }
