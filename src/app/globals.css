@@ -112,22 +112,25 @@
 }
 
 .dark {
-  /* 1. Canvas & Ambient Gradient (Deep Forest Slate) */
-  --bg-canvas: #080F0E;
-  --bg-canvas-wash: linear-gradient(
-    180deg,
-    #0E2926 0%,
-    #0B1B19 28%,
-    #091312 58%,
-    #080F0E 100%
-  );
+  /* 1. Canvas & Ambient Gradient (Rich Deep Emerald-Teal Atmospheric Glow) */
+  --bg-canvas: #060E0D;
+  --bg-canvas-wash:
+    radial-gradient(82% 54% at 50% 0%, rgba(45, 168, 148, 0.28) 0%, rgba(20, 92, 82, 0.14) 45%, transparent 76%),
+    radial-gradient(48% 36% at 86% 10%, rgba(94, 234, 212, 0.11) 0%, transparent 70%),
+    linear-gradient(
+      180deg,
+      #0D2D28 0%,
+      #091C1A 34%,
+      #071311 66%,
+      #060E0D 100%
+    );
 
   /* 2. Surfaces & Borders */
-  --surface-card: #111D1B;
-  --surface-subtle: #172724;
-  --surface-hover: #1E322E;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-input: rgba(255, 255, 255, 0.15);
+  --surface-card: #0F1D1B;
+  --surface-subtle: #152724;
+  --surface-hover: #1C332F;
+  --border-subtle: rgba(153, 246, 228, 0.10);
+  --border-input: rgba(153, 246, 228, 0.18);
 
   /* 3. Brand Primary */
   --primary: #3FB2A4;
