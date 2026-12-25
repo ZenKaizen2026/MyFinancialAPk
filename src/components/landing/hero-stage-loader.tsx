@@ -6,22 +6,22 @@ import Image from "next/image";
 const LazyHeroScene3D = dynamic(() => import("./HeroScene3D"), {
   ssr: false,
   loading: () => (
-    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[var(--radius-modal)] surface-acrylic">
+    <div className="relative h-[320px] sm:h-[400px] lg:h-[440px] w-full overflow-hidden [mask-image:radial-gradient(ellipse_74%_72%_at_50%_50%,black_52%,transparent_100%)]">
       <Image
         src="/images/hero-3d-fallback-light.webp"
         alt="Pratinjau 3D antarmuka MyFinancial"
         fill
         priority
-        sizes="(max-width: 1024px) 100vw, 672px"
-        className="object-cover dark:hidden"
+        sizes="(max-width: 1024px) 100vw, 896px"
+        className="object-contain dark:hidden"
       />
       <Image
         src="/images/hero-3d-fallback-dark.webp"
         alt="Pratinjau 3D antarmuka MyFinancial Dark Mode"
         fill
         priority
-        sizes="(max-width: 1024px) 100vw, 672px"
-        className="hidden object-cover dark:block"
+        sizes="(max-width: 1024px) 100vw, 896px"
+        className="hidden object-contain dark:block"
       />
     </div>
   ),
