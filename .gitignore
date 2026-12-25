@@ -34,3 +34,14 @@ next-env.d.ts
 /referensi-old/
 /my_financial/
 /System intruction.md
+
+# Dokumen internal & konfigurasi agent lokal (tidak dipublikasikan ke GitHub; hanya README.md & docs/PRD.md)
+/.agents/
+/STATUS.md
+/ROADMAP_POST_DEPLOY.md
+/revisi day1-pascaDeploy-mandiri.txt
+/docs/ARCHITECTURE.md
+/docs/DESIGN.md
+/docs/QA_REPORT.md
+/docs/openapi.yaml
+/docs/myfinancial_ai_knowledge_base.md
