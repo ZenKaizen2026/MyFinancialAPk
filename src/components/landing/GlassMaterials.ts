@@ -142,11 +142,11 @@ export function createHeroMaterials(theme: HeroThemeMode): HeroMaterialSet {
   const rimBase = new THREE.MeshStandardMaterial({
     color: new THREE.Color(palette.rimColor),
     emissive: new THREE.Color(palette.rimEmissive),
-    emissiveIntensity: isDark ? 0.32 : 0.14,
-    roughness: 0.25,
+    emissiveIntensity: isDark ? 0.36 : 0.2,
+    roughness: 0.22,
     metalness: 0.2,
     transparent: true,
-    opacity: isDark ? 0.65 : 0.45,
+    opacity: isDark ? 0.68 : 0.58,
   });
 
   return {
