@@ -27,7 +27,7 @@ function getInitials(name: string): string {
  */
 export function Topbar() {
   const router = useRouter();
-  const { user, summary } = useFinance();
+  const { user, summary, openReportsModal } = useFinance();
   const [profileOpen, setProfileOpen] = React.useState(false);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
 
@@ -59,7 +59,7 @@ export function Topbar() {
   return (
     <header className="sticky top-0 z-30 h-20 px-4 lg:px-8 flex items-center justify-between gap-3">
       {/* Kiri: Logo + 1 Wide Pill Expenses menempel tepat di samping logo */}
-      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 sm:flex-initial">
         <Link
           href="/dashboard"
           aria-label="MyFinancial Dashboard"
@@ -76,13 +76,13 @@ export function Topbar() {
         {/* Wide Pill Expenses sendirian menempel tepat di samping logo */}
         <Link
           href="/expenses"
-          className="group flex h-11 min-w-[185px] sm:min-w-[270px] md:min-w-[320px] items-center justify-between gap-3 rounded-[var(--radius-pill)] bg-[var(--glass-pill-bg)] border border-[var(--glass-pill-border)] backdrop-blur-md px-4 text-sm text-[var(--foreground)] shadow-[var(--shadow-card)] hover:bg-[var(--surface-card)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="group flex h-11 flex-1 min-w-0 max-w-[230px] sm:flex-none sm:min-w-[260px] md:min-w-[320px] items-center justify-between gap-2 sm:gap-3 rounded-[var(--radius-pill)] bg-[var(--glass-pill-bg)] border border-[var(--glass-pill-border)] backdrop-blur-md px-3 sm:px-4 text-sm text-[var(--foreground)] shadow-[var(--shadow-card)] hover:bg-[var(--surface-card)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         >
-          <span className="flex items-center gap-2.5 min-w-0">
+          <span className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
               <MyFinancialIcon name="nav-expenses" size={16} />
             </span>
-            <span className="font-medium truncate">Expenses</span>
+            <span className="font-medium truncate text-xs sm:text-sm">Expenses</span>
           </span>
           <span className="text-xs sm:text-sm font-semibold tabular-nums text-[var(--foreground-secondary)] group-hover:text-[var(--primary)] transition-colors whitespace-nowrap">
             {formatIDR(summary.totalExpense)}
@@ -178,6 +178,18 @@ export function Topbar() {
                 <MyFinancialIcon name="act-settings" size={16} />
                 <span>Kelola Kategori</span>
               </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setProfileOpen(false);
+                  openReportsModal();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[var(--radius-tile)] px-3 py-2 text-sm text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
+              >
+                <MyFinancialIcon name="nav-reports" size={16} />
+                <span>Laporan Keuangan</span>
+              </button>
               <button
                 type="button"
                 role="menuitem"

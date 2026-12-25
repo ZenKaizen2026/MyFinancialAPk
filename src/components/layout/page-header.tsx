@@ -26,16 +26,16 @@ export function PageHeader({
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-6">
-      <div>
+      <div className="min-w-0">
         <p className="text-xs font-medium uppercase tracking-[0.08em] text-[var(--muted-foreground)] mb-1">
           {breadcrumb}
         </p>
-        <h1 className="text-[28px] sm:text-[36px] font-medium tracking-[-0.02em] leading-[1.15] text-[var(--foreground)]">
+        <h1 className="text-[26px] sm:text-[36px] font-medium tracking-[-0.02em] leading-[1.15] text-[var(--foreground)] break-words">
           {title}
         </h1>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
         {showMonthPicker && (
           <label className="relative inline-flex items-center h-10 rounded-[var(--radius-pill)] bg-[var(--glass-pill-bg)] border border-[var(--glass-pill-border)] backdrop-blur-md pl-3.5 pr-8 text-xs sm:text-sm font-medium text-[var(--foreground)] cursor-pointer hover:bg-[var(--surface-card)] transition-colors">
             <MyFinancialIcon

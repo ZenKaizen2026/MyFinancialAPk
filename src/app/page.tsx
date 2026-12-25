@@ -86,14 +86,14 @@ export default function LandingPage() {
         </header>
 
         {/* Hero Section (Terpusat Vertikal) */}
-        <main className="py-10 sm:py-14 space-y-20 sm:space-y-24">
-          <section className="mx-auto flex max-w-4xl flex-col items-center text-center space-y-8">
-            <h1 className="max-w-3xl text-4xl sm:text-5xl lg:text-[56px] font-semibold tracking-[-0.025em] leading-[1.1] text-[var(--foreground)]">
+        <main className="py-8 sm:py-12 lg:py-14 space-y-16 sm:space-y-24">
+          <section className="mx-auto flex max-w-5xl flex-col items-center text-center space-y-6 sm:space-y-8">
+            <h1 className="max-w-3xl text-3xl sm:text-5xl lg:text-[56px] font-semibold tracking-[-0.025em] leading-[1.12] text-[var(--foreground)]">
               Pantau Arus Kas &amp; Saldo Lebih Tenang
             </h1>
 
-            {/* Stage 3D/Interaktif Mengambang Tanpa Kotak (Lazy-Loaded) */}
-            <div className="w-full max-w-4xl mx-auto">
+            {/* Stage 3D/Interaktif Mengambang Tanpa Kotak (Lazy-Loaded & Responsif) */}
+            <div className="w-full max-w-5xl mx-auto">
               <HeroStageLoader />
             </div>
 

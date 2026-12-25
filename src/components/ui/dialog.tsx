@@ -70,7 +70,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          "relative z-10 w-full rounded-[var(--radius-modal)] surface-acrylic p-6 sm:p-7 text-[var(--foreground)] max-h-[90vh] overflow-y-auto",
+          "relative z-10 w-full rounded-[var(--radius-modal)] surface-acrylic p-5 sm:p-7 text-[var(--foreground)] max-h-[90vh] overflow-y-auto",
           maxWidthClassName
         )}
       >
@@ -104,7 +104,7 @@ export function Dialog({
         <div>{children}</div>
 
         {footer && (
-          <div className="mt-6 flex items-center justify-end gap-3 pt-4 border-t border-[var(--border-subtle)]">
+          <div className="mt-6 flex flex-wrap-reverse sm:flex-nowrap items-center justify-end gap-2.5 sm:gap-3 pt-4 border-t border-[var(--border-subtle)]">
             {footer}
           </div>
         )}

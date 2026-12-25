@@ -72,12 +72,8 @@ export function FeatureCardsGrid({ features }: FeatureCardsGridProps) {
 
           {/* Editorial Highlight Copy */}
           <div className="px-3 pt-4 pb-3 space-y-2">
-            <p className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--primary)] transition-transform duration-300 group-hover:translate-x-0.5">
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-[var(--primary)] transition-transform duration-300 group-hover:scale-125"
-              />
-              <span>{feat.label}</span>
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--primary)]">
+              {feat.label}
             </p>
             <p className="text-base sm:text-[17px] leading-[1.45] tracking-[-0.01em] text-[var(--muted-foreground)]">
               {feat.prefix}

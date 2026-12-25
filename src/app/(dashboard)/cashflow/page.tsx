@@ -120,7 +120,7 @@ export default function CashFlowPage() {
               </p>
             </div>
 
-            <div className="md:col-span-8 h-[240px] w-full">
+            <div className="md:col-span-8 h-[230px] sm:h-[240px] w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart
                   data={[...monthlySeries]}
