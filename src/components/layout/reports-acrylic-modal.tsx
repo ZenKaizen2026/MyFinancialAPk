@@ -129,7 +129,7 @@ export function ReportsAcrylicModal() {
               </span>
 
               <span className="min-w-0 flex-1">
-                <span className="flex items-center justify-between gap-2">
+                <span className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-0.5">
                   <span className="text-sm font-medium text-[var(--foreground)] truncate">
                     {option.title}
                   </span>

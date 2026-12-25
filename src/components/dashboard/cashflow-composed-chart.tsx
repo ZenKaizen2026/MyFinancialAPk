@@ -85,8 +85,8 @@ export function CashFlowComposedChart({ data }: CashFlowComposedChartProps) {
   return (
     <Card variant="default" className="flex flex-col justify-between h-full">
       <div>
-        <CardHeader className="mb-3">
-          <div>
+        <CardHeader className="mb-3 flex-wrap gap-2">
+          <div className="min-w-0">
             <CardTitle>Cash Flow & Kesehatan Finansial</CardTitle>
             <CardDescription className="mt-0.5">
               Perbandingan pemasukan, pengeluaran, dan tren arus kas bersih 6 bulan terakhir.
@@ -94,7 +94,7 @@ export function CashFlowComposedChart({ data }: CashFlowComposedChartProps) {
           </div>
           <Link
             href="/cashflow"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--foreground-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--primary)] transition-colors"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--foreground-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--primary)] transition-colors"
           >
             <MyFinancialIcon name="act-calendar" size={16} />
             <span>Detail</span>
@@ -120,7 +120,7 @@ export function CashFlowComposedChart({ data }: CashFlowComposedChartProps) {
         </div>
       </div>
 
-      <div className="h-[250px] sm:h-[265px] w-full">
+      <div className="h-[240px] sm:h-[265px] w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={chartData}
