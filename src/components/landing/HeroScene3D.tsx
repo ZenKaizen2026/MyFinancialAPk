@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import { useTheme } from "next-themes";
 import * as THREE from "three";
@@ -21,7 +21,7 @@ import {
  * - Background gradient: edit `containerBgClass` in `HeroScene3D`
  * - Glass opacity & colors: edit `createHeroMaterials` in `./GlassMaterials.ts`
  */
-const CAMERA_POSITION: [number, number, number] = [10.4, 9.2, 10.4];
+const CAMERA_POSITION: [number, number, number] = [8.8, 7.8, 8.8];
 const CAMERA_FOV = 28;
 const MAX_PARALLAX_RAD = THREE.MathUtils.degToRad(6);
 
@@ -82,7 +82,11 @@ interface SceneContentProps {
 
 function ParallaxSceneRig({ theme, reducedMotion }: SceneContentProps) {
   const rigRef = React.useRef<THREE.Group>(null);
+  const viewport = useThree((state) => state.viewport);
   const materials = React.useMemo(() => createHeroMaterials(theme), [theme]);
+
+  // Responsive scale: besar & lega di desktop, otomatis fit aman tanpa terpotong di HP/tablet
+  const responsiveScale = Math.min(1.06, Math.max(0.62, viewport.width / 8.8));
 
   React.useEffect(() => {
     return () => {
@@ -164,7 +168,7 @@ function ParallaxSceneRig({ theme, reducedMotion }: SceneContentProps) {
       </Environment>
 
       {/* Main Isometric Dashboard Group */}
-      <group ref={rigRef} scale={0.78} position={[0, -0.12, 0]}>
+      <group ref={rigRef} scale={responsiveScale} position={[0, -0.1, 0]}>
         <DashboardPanels materials={materials} reducedMotion={reducedMotion} />
       </group>
     </>
@@ -193,7 +197,7 @@ export default function HeroScene3D() {
 
   return (
     <div
-      className="relative h-[320px] sm:h-[400px] lg:h-[440px] w-full select-none bg-transparent"
+      className="relative h-[300px] sm:h-[440px] lg:h-[540px] w-full select-none bg-transparent"
       aria-label="Visualisasi 3D interaktif dashboard kaca akrilik MyFinancial"
     >
       <WebGLErrorBoundary fallback={<StaticHeroFallback />}>
