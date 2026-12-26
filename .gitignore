@@ -37,6 +37,7 @@ next-env.d.ts
 
 # Dokumen internal & konfigurasi agent lokal (tidak dipublikasikan ke GitHub; hanya README.md & docs/PRD.md)
 /.agents/
+/.security/
 /STATUS.md
 /ROADMAP_POST_DEPLOY.md
 /revisi day1-pascaDeploy-mandiri.txt
