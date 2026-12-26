@@ -1,19 +1,26 @@
+import { redirect } from "next/navigation";
 import { FinanceProvider } from "@/components/providers/finance-provider";
 import { TransactionModal } from "@/components/forms/transaction-modal";
 import { ReportsAcrylicModal } from "@/components/layout/reports-acrylic-modal";
 import { SidebarRail } from "@/components/layout/sidebar-rail";
 import { Topbar } from "@/components/layout/topbar";
+import { getRequiredSession } from "@/lib/auth";
 
 /**
  * App Shell Template (`docs/DESIGN.md` Tahap 4.1) untuk seluruh rute privat:
  * `/dashboard`, `/transactions`, `/cashflow`, `/wallets`, `/expenses`, `/categories`.
  * Zero import pustaka 3D di seluruh rute ini.
  */
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const session = await getRequiredSession();
+  if (!session) {
+    redirect("/login");
+  }
+
   return (
     <FinanceProvider>
       <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--foreground)] overflow-x-clip">
