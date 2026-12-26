@@ -5,11 +5,29 @@ import { bearer } from "better-auth/plugins";
 import { headers } from "next/headers";
 import { ensureDefaultCategories } from "@/lib/default-categories";
 import { prisma } from "@/lib/prisma";
+import { getTrustedOrigins } from "@/lib/security-config";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
+  trustedOrigins: getTrustedOrigins(),
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 60,
+    storage: "memory",
+    customRules: {
+      "/sign-in/email": {
+        window: 60,
+        max: 10,
+      },
+      "/sign-up/email": {
+        window: 60,
+        max: 5,
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
