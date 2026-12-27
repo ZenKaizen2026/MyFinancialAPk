@@ -32,7 +32,7 @@
 | Database & ORM | PostgreSQL 16 (Docker Compose), Prisma ORM (`@db.Decimal(15, 2)`) |
 | Validasi & Form | Zod (shared client/server) + React Hook Form |
 | Autentikasi | Better Auth + Prisma Adapter (`bearer` + `nextCookies`) |
-| Testing & CI | Vitest (31 unit tests), GitHub Actions CI |
+| Testing & CI | Vitest (35 unit tests), GitHub Actions CI |
 
 ---
 
@@ -86,7 +86,7 @@
 ```bash
 npm run typecheck   # Cek TypeScript strict (tsc --noEmit)
 npm run lint        # Cek ESLint (next lint)
-npm run test        # Jalankan seluruh 31 unit test (Vitest)
+npm run test        # Jalankan seluruh 35 unit test (Vitest)
 npm run build       # Build produksi Next.js
 npm run db:studio   # Buka Prisma Studio untuk inspeksi tabel PostgreSQL
 ```
@@ -106,20 +106,16 @@ Seluruh endpoint privat memerlukan Cookie sesi Better Auth atau header `Authoriz
 
 ---
 
-## Panduan Deploy Produksi (Vercel + Managed PostgreSQL)
+## Panduan Deploy Produksi (Vercel + Neon PostgreSQL)
 
-1. **Siapkan Database Produksi:** Buat database PostgreSQL di **Neon** atau **Supabase**, lalu salin *connection string* (`DATABASE_URL`).
-2. **Import Repo ke Vercel:** Hubungkan repositori `ZenKaizen2026/MyFinancialAPk` di dashboard Vercel.
+1. **Siapkan Database Produksi:** Buat database PostgreSQL gratis di **Neon** (atau via **Vercel Storage → Neon**, region Singapore `sin1`), sehingga `DATABASE_URL` (`?sslmode=require`) tersuntik otomatis.
+2. **Import Repo ke Vercel:** Hubungkan repositori `ZenKaizen2026/MyFinancialAPk` di dashboard Vercel dan atur **Build Command** menjadi `npm run vercel-build` (`prisma generate && prisma migrate deploy && next build`).
 3. **Atur Environment Variables di Vercel:**
    - `DATABASE_URL` = connection string PostgreSQL produksi (dengan `?sslmode=require`)
-   - `BETTER_AUTH_SECRET` = string acak aman `>= 32` karakter
-   - `BETTER_AUTH_URL` = URL produksi (mis. `https://myfinancial.vercel.app`)
+   - `BETTER_AUTH_SECRET` = string acak aman `>= 32` karakter (tipe Secret)
+   - `BETTER_AUTH_URL` = URL produksi (mis. `https://myfinancial-web-hazel.vercel.app`)
    - `NEXT_PUBLIC_APP_URL` = URL produksi yang sama
-4. **Jalankan Migrasi Produksi:**
-   ```bash
-   npx prisma migrate deploy
-   ```
-5. **Deploy:** Push ke `main` akan memicu GitHub Actions CI (`lint`, `typecheck`, `test`, `build`) dan auto-deploy di Vercel.
+4. **Verifikasi & Auto-Deploy:** Push/merge ke `main` memicu GitHub Actions CI (`lint`, `typecheck`, `test`, `build`) dan auto-deploy di Vercel. Cek `GET /api/health` untuk memastikan status `database: "connected"`.
 
 ---
 
