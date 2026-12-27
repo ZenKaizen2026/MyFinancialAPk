@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Wallet } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { MyFinancialIcon } from "@/components/icons/my-financial-icon";
@@ -34,6 +36,7 @@ function getTodayDateInput(): string {
  * Menggunakan React Hook Form + Zod (`transactionFormSchema`), `CurrencyInput`, dan `sonner` Toast.
  */
 export function TransactionModal() {
+  const router = useRouter();
   const {
     isTransactionModalOpen,
     editingTransaction,
@@ -46,6 +49,7 @@ export function TransactionModal() {
   } = useFinance();
 
   const isEditing = Boolean(editingTransaction);
+  const needsWalletFirst = !isEditing && wallets.length === 0;
 
   const form = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
@@ -151,6 +155,52 @@ export function TransactionModal() {
 
     closeTransactionModal();
   };
+
+  if (needsWalletFirst) {
+    return (
+      <Dialog
+        open={isTransactionModalOpen}
+        onOpenChange={(open) => {
+          if (!open) closeTransactionModal();
+        }}
+        title="Buat Dompet Terlebih Dahulu"
+        description="Kamu belum memiliki dompet atau rekening untuk mencatat transaksi."
+        maxWidthClassName="max-w-md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={closeTransactionModal}>
+              Batal
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                closeTransactionModal();
+                router.push("/wallets?create=1");
+              }}
+            >
+              <MyFinancialIcon name="act-add-plus" size={16} />
+              <span>Buat Dompet</span>
+            </Button>
+          </>
+        }
+      >
+        <div className="flex items-start gap-3.5 rounded-[var(--radius-inner)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] p-4">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-tile)] bg-[var(--primary-soft)] text-[var(--primary)]">
+            <Wallet className="size-5" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <div className="space-y-1 text-sm">
+            <p className="font-medium text-[var(--foreground)]">
+              Belum ada dompet yang terdaftar
+            </p>
+            <p className="text-xs leading-relaxed text-[var(--foreground-secondary)]">
+              Tambahkan minimal satu dompet (rekening bank, e-wallet, atau tunai)
+              agar setiap pemasukan dan pengeluaran terhubung otomatis ke saldo.
+            </p>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
