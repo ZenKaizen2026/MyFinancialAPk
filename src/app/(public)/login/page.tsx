@@ -4,11 +4,12 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Lock, Mail } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
-import { FieldError, Input, Label } from "@/components/ui/input";
+import { FieldError, Input, Label, PasswordInput } from "@/components/ui/input";
 import { signIn } from "@/lib/auth-client";
 import { loginFormSchema, type LoginFormValues } from "@/lib/validations";
 
@@ -96,6 +97,7 @@ export default function LoginPage() {
               type="email"
               autoComplete="email"
               placeholder="nama@email.com"
+              leftIcon={<Mail className="size-4" strokeWidth={1.75} />}
               hasError={Boolean(form.formState.errors.email)}
               {...form.register("email")}
             />
@@ -104,11 +106,11 @@ export default function LoginPage() {
 
           <div>
             <Label htmlFor="login-password">Password</Label>
-            <Input
+            <PasswordInput
               id="login-password"
-              type="password"
               autoComplete="current-password"
               placeholder="Minimal 8 karakter"
+              leftIcon={<Lock className="size-4" strokeWidth={1.75} />}
               hasError={Boolean(form.formState.errors.password)}
               {...form.register("password")}
             />
