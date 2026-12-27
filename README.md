@@ -1,5 +1,7 @@
 # MyFinancial — Personal Finance Web-App (MVP v1.0)
 
+**Live Demo:** [myfinancial-web-hazel.vercel.app](https://myfinancial-web-hazel.vercel.app) · **Health Check:** [`/api/health`](https://myfinancial-web-hazel.vercel.app/api/health)
+
 **MyFinancial** adalah aplikasi web pencatatan dan pemantauan keuangan pribadi modern berbasis **Next.js (App Router)** dengan arsitektur backend modular (*Services + Server Actions + REST API v1*) yang siap dikonsumsi oleh aplikasi mobile (**APK**) di fase berikutnya.
 
 ---
@@ -95,6 +97,7 @@ npm run db:studio   # Buka Prisma Studio untuk inspeksi tabel PostgreSQL
 
 Seluruh endpoint privat memerlukan Cookie sesi Better Auth atau header `Authorization: Bearer <token>`, dan mengembalikan format error seragam `{ "error": { "code": "...", "message": "..." } }`:
 
+- **Health Check (Publik):** `GET /api/health` (verifikasi koneksi database PostgreSQL)
 - **Auth (Better Auth):** `/api/auth/*` (`sign-up/email`, `sign-in/email`, `sign-out`, `get-session`)
 - **Dompet:** `GET/POST /api/v1/wallets`, `GET/PATCH/DELETE /api/v1/wallets/[id]`
 - **Kategori:** `GET/POST /api/v1/categories`, `PATCH/DELETE /api/v1/categories/[id]`
