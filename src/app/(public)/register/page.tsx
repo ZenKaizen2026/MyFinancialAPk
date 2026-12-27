@@ -4,11 +4,12 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Lock, Mail, ShieldCheck, User } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
-import { FieldError, Input, Label } from "@/components/ui/input";
+import { FieldError, Input, Label, PasswordInput } from "@/components/ui/input";
 import { signUp } from "@/lib/auth-client";
 import {
   registerFormSchema,
@@ -28,6 +29,7 @@ export default function RegisterPage() {
       name: "",
       email: "",
       password: "",
+      confirmPassword: "",
     },
   });
 
@@ -100,6 +102,7 @@ export default function RegisterPage() {
               id="reg-name"
               autoComplete="name"
               placeholder="Mis. Rifky Pratama"
+              leftIcon={<User className="size-4" strokeWidth={1.75} />}
               hasError={Boolean(form.formState.errors.name)}
               {...form.register("name")}
             />
@@ -113,6 +116,7 @@ export default function RegisterPage() {
               type="email"
               autoComplete="email"
               placeholder="nama@email.com"
+              leftIcon={<Mail className="size-4" strokeWidth={1.75} />}
               hasError={Boolean(form.formState.errors.email)}
               {...form.register("email")}
             />
@@ -121,15 +125,28 @@ export default function RegisterPage() {
 
           <div>
             <Label htmlFor="reg-password">Password</Label>
-            <Input
+            <PasswordInput
               id="reg-password"
-              type="password"
               autoComplete="new-password"
               placeholder="Min. 8 karakter, huruf kapital & angka"
+              leftIcon={<Lock className="size-4" strokeWidth={1.75} />}
               hasError={Boolean(form.formState.errors.password)}
               {...form.register("password")}
             />
             <FieldError message={form.formState.errors.password?.message} />
+          </div>
+
+          <div>
+            <Label htmlFor="reg-confirm-password">Konfirmasi Password</Label>
+            <PasswordInput
+              id="reg-confirm-password"
+              autoComplete="new-password"
+              placeholder="Ulangi password yang sama"
+              leftIcon={<ShieldCheck className="size-4" strokeWidth={1.75} />}
+              hasError={Boolean(form.formState.errors.confirmPassword)}
+              {...form.register("confirmPassword")}
+            />
+            <FieldError message={form.formState.errors.confirmPassword?.message} />
           </div>
 
           <Button

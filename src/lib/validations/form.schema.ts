@@ -84,18 +84,26 @@ export const loginFormSchema = z.object({
 
 export type LoginFormValues = z.infer<typeof loginFormSchema>;
 
-export const registerFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Nama lengkap minimal 2 karakter.")
-    .max(80, "Nama lengkap maksimal 80 karakter."),
-  email: z.string().trim().email("Format email tidak valid."),
-  password: z
-    .string()
-    .min(8, "Password minimal 8 karakter.")
-    .regex(/[A-Z]/, "Gunakan minimal 1 huruf kapital.")
-    .regex(/[0-9]/, "Gunakan minimal 1 angka."),
-});
+export const registerFormSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Nama lengkap minimal 2 karakter.")
+      .max(80, "Nama lengkap maksimal 80 karakter."),
+    email: z.string().trim().email("Format email tidak valid."),
+    password: z
+      .string()
+      .min(8, "Password minimal 8 karakter.")
+      .regex(/[A-Z]/, "Gunakan minimal 1 huruf kapital.")
+      .regex(/[0-9]/, "Gunakan minimal 1 angka."),
+    confirmPassword: z
+      .string()
+      .min(1, "Konfirmasi password wajib diisi."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Konfirmasi password tidak cocok.",
+    path: ["confirmPassword"],
+  });
 
 export type RegisterFormValues = z.infer<typeof registerFormSchema>;
