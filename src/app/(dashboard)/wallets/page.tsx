@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -29,6 +30,7 @@ import { walletFormSchema, type WalletFormValues } from "@/lib/validations";
  * Halaman Manajemen Dompet (`/wallets`) dengan Modal Akrilik Tambah/Edit Dompet.
  */
 export default function WalletsPage() {
+  const router = useRouter();
   const { wallets, summary, createWallet, updateWallet, deleteWallet } = useFinance();
 
   const [modalOpen, setModalOpen] = React.useState(false);
@@ -44,7 +46,7 @@ export default function WalletsPage() {
     },
   });
 
-  const openCreate = () => {
+  const openCreate = React.useCallback(() => {
     setEditingWallet(null);
     form.reset({
       name: "",
@@ -53,7 +55,15 @@ export default function WalletsPage() {
       icon: "wallet-bank",
     });
     setModalOpen(true);
-  };
+  }, [form]);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("create") === "1") {
+      openCreate();
+      router.replace("/wallets", { scroll: false });
+    }
+  }, [openCreate, router]);
 
   const openEdit = (wallet: Wallet) => {
     setEditingWallet(wallet);
