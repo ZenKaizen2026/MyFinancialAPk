@@ -61,11 +61,16 @@ export default function CashFlowPage() {
     monthlySeries.find((m) => m.label === activeMonth) ??
     monthlySeries[monthlySeries.length - 1];
 
-  const prevPoint = monthlySeries[Math.max(0, monthlySeries.length - 2)];
+  const activeIndex = monthlySeries.findIndex((m) => m.label === activeMonth);
+  const prevPoint =
+    activeIndex > 0 ? monthlySeries[activeIndex - 1] : undefined;
+  const hasPrevComparison = Boolean(activePoint && prevPoint && prevPoint.net !== 0);
   const growthPct =
-    activePoint && prevPoint && prevPoint.net > 0
-      ? Math.round(((activePoint.net - prevPoint.net) / prevPoint.net) * 100)
-      : 18;
+    hasPrevComparison && activePoint && prevPoint
+      ? Math.round(
+          ((activePoint.net - prevPoint.net) / Math.abs(prevPoint.net)) * 100
+        )
+      : 0;
 
   return (
     <div className="space-y-4">
@@ -107,16 +112,24 @@ export default function CashFlowPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
             <div className="md:col-span-4 space-y-2 pb-2">
-              <Badge variant="income">Bulan Terpilih: {activePoint?.label ?? "Des"}</Badge>
+              <Badge variant={hasPrevComparison && growthPct < 0 ? "expense" : "income"}>
+                Bulan Terpilih: {activePoint?.label ?? "Des"}
+              </Badge>
               <p className="text-3xl sm:text-4xl font-semibold tracking-[-0.02em] tabular-nums text-[var(--foreground)]">
-                {growthPct >= 0 ? `+${growthPct}%` : `${growthPct}%`}
+                {hasPrevComparison
+                  ? growthPct >= 0
+                    ? `+${growthPct}%`
+                    : `${growthPct}%`
+                  : "0%"}
               </p>
               <p className="text-xs text-[var(--muted-foreground)]">
                 Arus kas bersih tercatat{" "}
                 <span className="font-semibold text-[var(--foreground)] tabular-nums">
                   {formatIDR((activePoint?.net ?? 0).toFixed(2))}
                 </span>{" "}
-                dengan rasio tabungan sehat.
+                {hasPrevComparison
+                  ? `dibanding bulan ${prevPoint?.label ?? "sebelumnya"}.`
+                  : "— belum ada data bulan sebelumnya untuk perbandingan rasio."}
               </p>
             </div>
 
