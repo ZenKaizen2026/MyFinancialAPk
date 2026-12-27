@@ -1,14 +1,15 @@
 import * as React from "react";
-import { AlertCircle, ChevronDown } from "lucide-react";
+import { AlertCircle, ChevronDown, Eye, EyeOff, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   hasError?: boolean;
+  leftIcon?: React.ReactNode;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, hasError, type = "text", ...props }, ref) => {
-    return (
+  ({ className, hasError, leftIcon, type = "text", ...props }, ref) => {
+    const inputElement = (
       <input
         ref={ref}
         type={type}
@@ -17,6 +18,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           "flex h-11 w-full rounded-[var(--radius-input)] bg-[var(--surface-subtle)] border border-[var(--border-input)] px-3.5 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] transition-colors",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:border-[var(--primary)]",
           "disabled:cursor-not-allowed disabled:opacity-50",
+          leftIcon && "pl-10",
           hasError &&
             "border-[var(--expense)] bg-[var(--expense-bg)]/30 focus-visible:ring-[var(--expense)]",
           className
@@ -24,9 +26,77 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {...props}
       />
     );
+
+    if (!leftIcon) {
+      return inputElement;
+    }
+
+    return (
+      <div className="relative w-full">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] flex items-center"
+        >
+          {leftIcon}
+        </span>
+        {inputElement}
+      </div>
+    );
   }
 );
 Input.displayName = "Input";
+
+export interface PasswordInputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
+  hasError?: boolean;
+  leftIcon?: React.ReactNode;
+}
+
+export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
+  ({ className, hasError, leftIcon, ...props }, ref) => {
+    const [visible, setVisible] = React.useState(false);
+
+    return (
+      <div className="relative w-full">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] flex items-center"
+        >
+          {leftIcon ?? <Lock className="size-4" strokeWidth={1.75} />}
+        </span>
+        <input
+          ref={ref}
+          type={visible ? "text" : "password"}
+          aria-invalid={hasError || undefined}
+          className={cn(
+            "flex h-11 w-full rounded-[var(--radius-input)] bg-[var(--surface-subtle)] border border-[var(--border-input)] pl-10 pr-11 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] transition-colors",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:border-[var(--primary)]",
+            "disabled:cursor-not-allowed disabled:opacity-50",
+            hasError &&
+              "border-[var(--expense)] bg-[var(--expense-bg)]/30 focus-visible:ring-[var(--expense)]",
+            className
+          )}
+          {...props}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((prev) => !prev)}
+          aria-label={visible ? "Sembunyikan password" : "Tampilkan password"}
+          aria-pressed={visible}
+          title={visible ? "Sembunyikan password" : "Tampilkan password"}
+          className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        >
+          {visible ? (
+            <EyeOff className="size-4" strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <Eye className="size-4" strokeWidth={1.75} aria-hidden="true" />
+          )}
+        </button>
+      </div>
+    );
+  }
+);
+PasswordInput.displayName = "PasswordInput";
 
 export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   hasError?: boolean;
