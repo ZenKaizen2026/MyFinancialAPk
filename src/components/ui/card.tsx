@@ -51,26 +51,38 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
           />
         )}
 
-        {variant === "wash" &&
-          (!washFailed ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src="/images/card-header-wash.webp"
-              alt=""
-              aria-hidden="true"
-              onError={() => setWashFailed(true)}
-              className="pointer-events-none absolute inset-x-0 top-0 h-28 w-full object-cover opacity-80 dark:opacity-20 select-none"
-            />
-          ) : (
+        {variant === "wash" && (
+          <>
+            {!washFailed ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src="/images/card-header-wash.webp"
+                alt=""
+                aria-hidden="true"
+                onError={() => setWashFailed(true)}
+                className="pointer-events-none absolute inset-x-0 top-0 h-28 w-full object-cover opacity-80 dark:hidden select-none"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-28 opacity-20 dark:hidden"
+                style={{
+                  background:
+                    "radial-gradient(90% 100% at 50% 0%, var(--primary-accent), transparent 80%)",
+                }}
+              />
+            )}
+            {/* Dark Mode Soft Emerald-Teal Atmospheric Wash (menggantikan gambar terang) */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-28 opacity-20"
+              className="pointer-events-none hidden dark:block absolute inset-x-0 top-0 h-32"
               style={{
                 background:
-                  "radial-gradient(90% 100% at 50% 0%, var(--primary-accent), transparent 80%)",
+                  "radial-gradient(95% 110% at 50% 0%, rgba(82, 199, 185, 0.24) 0%, rgba(45, 212, 191, 0.08) 52%, transparent 86%)",
               }}
             />
-          ))}
+          </>
+        )}
 
         <div className={cn((variant === "hero" || variant === "wash") && "relative z-10")}>
           {children}
