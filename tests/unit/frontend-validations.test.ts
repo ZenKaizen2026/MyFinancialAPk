@@ -78,8 +78,27 @@ describe("Frontend Zod Validations", () => {
         name: "Rifky Pratama",
         email: "rifky@myfinancial.id",
         password: "weak",
+        confirmPassword: "weak",
       }).success
     ).toBe(false);
+
+    expect(
+      registerFormSchema.safeParse({
+        name: "Rifky Pratama",
+        email: "rifky@myfinancial.id",
+        password: "Password1",
+        confirmPassword: "Password2",
+      }).success
+    ).toBe(false);
+
+    expect(
+      registerFormSchema.safeParse({
+        name: "Rifky Pratama",
+        email: "rifky@myfinancial.id",
+        password: "Password1",
+        confirmPassword: "Password1",
+      }).success
+    ).toBe(true);
   });
 });
 
