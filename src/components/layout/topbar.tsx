@@ -150,13 +150,13 @@ export function Topbar() {
           {profileOpen && (
             <div
               role="menu"
-              className="absolute right-0 mt-2 w-56 rounded-[var(--radius-inner)] surface-acrylic p-2 z-50"
+              className="absolute right-0 mt-2 w-60 rounded-[var(--radius-inner)] surface-popover p-2 z-50 text-[var(--foreground)]"
             >
-              <div className="px-3 py-2 border-b border-[var(--border-subtle)] mb-1">
-                <p className="text-sm font-medium text-[var(--foreground)] truncate">
+              <div className="px-3 py-2.5 border-b border-[var(--border-subtle)] mb-1">
+                <p className="text-sm font-semibold text-[var(--foreground)] truncate">
                   {user.name}
                 </p>
-                <p className="text-xs text-[var(--muted-foreground)] truncate">
+                <p className="text-xs font-medium text-[var(--foreground-secondary)] truncate mt-0.5">
                   {user.email}
                 </p>
               </div>
@@ -164,7 +164,7 @@ export function Topbar() {
                 href="/wallets"
                 role="menuitem"
                 onClick={() => setProfileOpen(false)}
-                className="flex items-center gap-2.5 rounded-[var(--radius-tile)] px-3 py-2 text-sm text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors"
+                className="flex items-center gap-2.5 rounded-[var(--radius-tile)] px-3 py-2 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors"
               >
                 <MyFinancialIcon name="nav-wallets" size={16} />
                 <span>Kelola Dompet</span>
@@ -173,7 +173,7 @@ export function Topbar() {
                 href="/categories"
                 role="menuitem"
                 onClick={() => setProfileOpen(false)}
-                className="flex items-center gap-2.5 rounded-[var(--radius-tile)] px-3 py-2 text-sm text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors"
+                className="flex items-center gap-2.5 rounded-[var(--radius-tile)] px-3 py-2 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors"
               >
                 <MyFinancialIcon name="act-settings" size={16} />
                 <span>Kelola Kategori</span>
@@ -185,7 +185,7 @@ export function Topbar() {
                   setProfileOpen(false);
                   openReportsModal();
                 }}
-                className="flex w-full items-center gap-2.5 rounded-[var(--radius-tile)] px-3 py-2 text-sm text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
+                className="flex w-full items-center gap-2.5 rounded-[var(--radius-tile)] px-3 py-2 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
               >
                 <MyFinancialIcon name="nav-reports" size={16} />
                 <span>Laporan Keuangan</span>
@@ -194,7 +194,7 @@ export function Topbar() {
                 type="button"
                 role="menuitem"
                 onClick={handleLogout}
-                className="mt-1 flex w-full items-center gap-2.5 rounded-[var(--radius-tile)] px-3 py-2 text-sm text-[var(--expense)] hover:bg-[var(--expense-bg)] transition-colors cursor-pointer"
+                className="mt-1 flex w-full items-center gap-2.5 rounded-[var(--radius-tile)] px-3 py-2 text-sm font-medium text-[var(--expense)] hover:bg-[var(--expense-bg)] transition-colors cursor-pointer"
               >
                 <MyFinancialIcon name="act-logout" size={16} />
                 <span>Keluar</span>

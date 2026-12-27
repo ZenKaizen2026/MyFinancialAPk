@@ -143,10 +143,10 @@
     radial-gradient(120% 140% at 0% 0%, rgba(82, 199, 185, 0.28), transparent 50%),
     linear-gradient(135deg, #1E5A53 0%, #15423C 55%, #0E2F2B 100%);
 
-  /* 4. Typography Neutrals */
-  --foreground: #F1F7F6;
-  --foreground-secondary: #C5D6D3;
-  --muted-foreground: #9BB2AF;
+  /* 4. Typography Neutrals (Kontras tinggi WCAG AA di Dark Mode) */
+  --foreground: #F4FAF9;
+  --foreground-secondary: #D4E4E1;
+  --muted-foreground: #A6BFBC;
 
   /* 5. Semantic Status */
   --income: #6EE7B7;
@@ -175,16 +175,16 @@
   --glass-pill-bg: rgba(17, 29, 27, 0.68);
   --glass-pill-border: rgba(255, 255, 255, 0.14);
 
-  /* 8. Frosted Acrylic Modal (Dark — glass.jpg — Revisi Transparansi -8%) */
+  /* 8. Frosted Acrylic Modal & Popover (Dark — Kontras & Keterbacaan Optimal) */
   --acrylic-bg: linear-gradient(
     135deg,
-    rgba(24, 44, 41, 0.64) 0%,
-    rgba(13, 25, 23, 0.54) 100%
+    rgba(16, 33, 30, 0.90) 0%,
+    rgba(10, 22, 20, 0.86) 100%
   );
-  --acrylic-border: rgba(255, 255, 255, 0.18);
-  --acrylic-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  --acrylic-backdrop: rgba(3, 8, 7, 0.52);
-  --acrylic-blur: 26px;
+  --acrylic-border: rgba(153, 246, 228, 0.22);
+  --acrylic-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --acrylic-backdrop: rgba(3, 8, 7, 0.62);
+  --acrylic-blur: 24px;
 
   /* 9. Elevation */
   --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.28);
@@ -238,4 +238,17 @@ body {
   -webkit-backdrop-filter: blur(var(--acrylic-blur)) saturate(160%);
   border: 1px solid var(--acrylic-border);
   box-shadow: var(--acrylic-inner-highlight), var(--shadow-acrylic);
+}
+
+.surface-popover {
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid var(--border-input);
+  box-shadow: var(--shadow-acrylic);
+}
+
+.dark .surface-popover {
+  background-color: rgba(13, 27, 25, 0.96);
+  border-color: rgba(153, 246, 228, 0.22);
 }
