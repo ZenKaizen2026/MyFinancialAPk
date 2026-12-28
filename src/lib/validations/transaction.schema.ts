@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { decimalStringToCents } from "@/lib/money";
+import { nonNegativeDecimalStringSchema } from "@/lib/validations/wallet.schema";
 
 export const fullTransactionTypeSchema = z.enum(["INCOME", "EXPENSE", "TRANSFER"]);
 
@@ -128,7 +129,68 @@ export const dashboardMonthSchema = z
   .regex(MONTH_REGEX, "Format bulan harus YYYY-MM (contoh: 2026-12).")
   .optional();
 
+export const createTransferSchema = z
+  .object({
+    fromWalletId: z.string().trim().min(1, "Dompet asal wajib dipilih."),
+    toWalletId: z.string().trim().min(1, "Dompet tujuan wajib dipilih."),
+    amount: positiveDecimalStringSchema,
+    adminFee: nonNegativeDecimalStringSchema.default("0.00"),
+    adminFeeCategoryId: z.string().trim().min(1).nullable().optional(),
+    date: dateInputSchema,
+    note: z.string().trim().max(255, "Catatan maksimal 255 karakter.").nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fromWalletId === data.toWalletId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["toWalletId"],
+        message: "Dompet tujuan harus berbeda dengan dompet asal.",
+      });
+    }
+  });
+
+export const createCodSettlementSchema = z
+  .object({
+    fromWalletId: z.string().trim().min(1, "Dompet terpotong (asal) wajib dipilih."),
+    toWalletId: z.string().trim().min(1, "Dompet penerima (tujuan) wajib dipilih."),
+    deductedAmount: positiveDecimalStringSchema,
+    cashReceived: positiveDecimalStringSchema,
+    incomeCategoryId: z.string().trim().min(1).nullable().optional(),
+    date: dateInputSchema,
+    note: z.string().trim().max(255, "Catatan maksimal 255 karakter.").nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fromWalletId === data.toWalletId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["toWalletId"],
+        message: "Dompet penerima harus berbeda dengan dompet terpotong.",
+      });
+    }
+
+    const deductedCents = decimalStringToCents(data.deductedAmount);
+    const receivedCents = decimalStringToCents(data.cashReceived);
+
+    if (receivedCents < deductedCents) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["cashReceived"],
+        message: "Total tunai diterima tidak boleh lebih kecil dari saldo terpotong.",
+      });
+    }
+
+    if (receivedCents > deductedCents && !data.incomeCategoryId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["incomeCategoryId"],
+        message: "Pilih kategori pendapatan untuk selisih pendapatan COD.",
+      });
+    }
+  });
+
 export type FullTransactionTypeValue = z.infer<typeof fullTransactionTypeSchema>;
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
 export type TransactionFilterInput = z.infer<typeof transactionFilterSchema>;
+export type CreateTransferInput = z.infer<typeof createTransferSchema>;
+export type CreateCodSettlementInput = z.infer<typeof createCodSettlementSchema>;

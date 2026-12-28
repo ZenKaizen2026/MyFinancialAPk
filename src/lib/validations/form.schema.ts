@@ -39,13 +39,97 @@ export const transactionFormSchema = z.object({
 
 export type TransactionFormValues = z.infer<typeof transactionFormSchema>;
 
+export const transferFormSchema = z
+  .object({
+    fromWalletId: z.string().min(1, "Pilih dompet asal terlebih dahulu."),
+    toWalletId: z.string().min(1, "Pilih dompet tujuan terlebih dahulu."),
+    amount: z
+      .string()
+      .min(1, "Nominal transfer wajib diisi.")
+      .refine(isPositiveDecimalString, "Nominal transfer harus lebih besar dari Rp 0."),
+    adminFee: z
+      .string()
+      .optional()
+      .or(z.literal(""))
+      .refine(
+        (val) => !val || isNonNegativeDecimalString(val),
+        "Biaya admin tidak boleh bernilai negatif."
+      ),
+    date: z.string().min(1, "Tanggal transfer wajib diisi."),
+    note: z
+      .string()
+      .max(255, "Catatan maksimal 255 karakter.")
+      .optional()
+      .or(z.literal("")),
+  })
+  .refine((data) => data.fromWalletId !== data.toWalletId, {
+    message: "Dompet tujuan harus berbeda dengan dompet asal.",
+    path: ["toWalletId"],
+  });
+
+export type TransferFormValues = z.infer<typeof transferFormSchema>;
+
+export const codSettlementFormSchema = z
+  .object({
+    fromWalletId: z.string().min(1, "Pilih dompet terpotong terlebih dahulu."),
+    toWalletId: z.string().min(1, "Pilih dompet penerima terlebih dahulu."),
+    deductedAmount: z
+      .string()
+      .min(1, "Saldo terpotong wajib diisi.")
+      .refine(isPositiveDecimalString, "Saldo terpotong harus lebih besar dari Rp 0."),
+    cashReceived: z
+      .string()
+      .min(1, "Total tunai diterima wajib diisi.")
+      .refine(isPositiveDecimalString, "Total tunai diterima harus lebih besar dari Rp 0."),
+    incomeCategoryId: z.string().optional().or(z.literal("")),
+    date: z.string().min(1, "Tanggal transaksi wajib diisi."),
+    note: z
+      .string()
+      .max(255, "Catatan maksimal 255 karakter.")
+      .optional()
+      .or(z.literal("")),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fromWalletId && data.toWalletId && data.fromWalletId === data.toWalletId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["toWalletId"],
+        message: "Dompet penerima harus berbeda dengan dompet terpotong.",
+      });
+    }
+
+    if (
+      isPositiveDecimalString(data.deductedAmount) &&
+      isPositiveDecimalString(data.cashReceived)
+    ) {
+      const deducted = decimalStringToCents(data.deductedAmount.trim());
+      const received = decimalStringToCents(data.cashReceived.trim());
+      if (received < deducted) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["cashReceived"],
+          message: "Total tunai diterima minimal sama dengan saldo terpotong.",
+        });
+      }
+      if (received > deducted && !data.incomeCategoryId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["incomeCategoryId"],
+          message: "Pilih kategori pendapatan untuk selisih COD.",
+        });
+      }
+    }
+  });
+
+export type CodSettlementFormValues = z.infer<typeof codSettlementFormSchema>;
+
 export const walletFormSchema = z.object({
   name: z
     .string()
     .trim()
     .min(1, "Nama dompet wajib diisi.")
     .max(60, "Nama dompet maksimal 60 karakter."),
-  type: z.enum(["CASH", "BANK", "EWALLET", "OTHER"]),
+  type: z.enum(["CASH", "BANK", "EWALLET", "INVESTMENT", "CREDIT_DEBT", "OTHER"]),
   initialBalance: z
     .string()
     .min(1, "Saldo awal wajib diisi.")
