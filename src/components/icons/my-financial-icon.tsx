@@ -24,7 +24,9 @@ export type MyFinancialIconName =
   | "cat-shopping"
   | "cat-health"
   | "wallet-bank"
-  | "wallet-ewallet";
+  | "wallet-ewallet"
+  | "wallet-shopeepay"
+  | "wallet-gopay";
 
 type MyFinancialIconProps = {
   name: MyFinancialIconName;

@@ -74,7 +74,9 @@ export default function WalletsPage() {
       icon: resolveWalletIcon(wallet.type, wallet.icon) as
         | "nav-wallets"
         | "wallet-bank"
-        | "wallet-ewallet",
+        | "wallet-ewallet"
+        | "wallet-shopeepay"
+        | "wallet-gopay",
     });
     setModalOpen(true);
   };
@@ -273,6 +275,8 @@ export default function WalletsPage() {
               <Select id="wallet-icon" {...form.register("icon")}>
                 <option value="wallet-bank">Bank</option>
                 <option value="wallet-ewallet">E-Wallet</option>
+                <option value="wallet-shopeepay">ShopeePay</option>
+                <option value="wallet-gopay">GoPay</option>
                 <option value="nav-wallets">Dompet Tunai</option>
               </Select>
             </div>
