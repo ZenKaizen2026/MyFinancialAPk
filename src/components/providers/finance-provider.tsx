@@ -12,6 +12,7 @@ import type {
   CreateTransferPayload,
   CreateWalletInput,
   DashboardSummary,
+  FinancialSummary,
   MonthlyCashFlowItem,
   Transaction,
   TransactionType,
@@ -66,6 +67,21 @@ interface BackendDashboardSummary {
 function getCurrentMonthKey(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function createEmptyFinancialSummary(month: string): FinancialSummary {
+  return {
+    month,
+    totalAssets: "0.00",
+    liquidAssets: "0.00",
+    investmentAssets: "0.00",
+    totalLiabilities: "0.00",
+    netWorth: "0.00",
+    liquidityRatio: 0,
+    monthlyIncome: "0.00",
+    monthlyExpense: "0.00",
+    netCashflow: "0.00",
+  };
 }
 
 function createEmptySummary(month: string): DashboardSummary {
@@ -132,6 +148,7 @@ interface FinanceContextValue {
   categories: Category[];
   transactions: Transaction[];
   summary: DashboardSummary;
+  financialSummary: FinancialSummary;
   monthlySeries: MonthlyCashFlowItem[];
 
   // Modal controls
@@ -192,6 +209,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [summary, setSummary] = React.useState<DashboardSummary>(() =>
     createEmptySummary(getCurrentMonthKey())
   );
+  const [financialSummary, setFinancialSummary] = React.useState<FinancialSummary>(
+    () => createEmptyFinancialSummary(getCurrentMonthKey())
+  );
   const [monthlySeries, setMonthlySeries] = React.useState<MonthlyCashFlowItem[]>([]);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -220,18 +240,28 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
     setError(null);
 
-    const [walletsRes, categoriesRes, txRes, summaryRes] = await Promise.all([
-      apiRequest<Wallet[]>("/api/v1/wallets"),
-      apiRequest<Category[]>("/api/v1/categories"),
-      apiRequest<Transaction[]>("/api/v1/transactions?limit=100"),
-      apiRequest<BackendDashboardSummary>(
-        `/api/v1/dashboard/summary?month=${encodeURIComponent(selectedMonth)}`
-      ),
-    ]);
+    const [walletsRes, categoriesRes, txRes, summaryRes, financialRes] =
+      await Promise.all([
+        apiRequest<Wallet[]>("/api/v1/wallets"),
+        apiRequest<Category[]>("/api/v1/categories"),
+        apiRequest<Transaction[]>("/api/v1/transactions?limit=100"),
+        apiRequest<BackendDashboardSummary>(
+          `/api/v1/dashboard/summary?month=${encodeURIComponent(selectedMonth)}`
+        ),
+        apiRequest<FinancialSummary>(
+          `/api/v1/dashboard/financial-summary?month=${encodeURIComponent(selectedMonth)}`
+        ),
+      ]);
 
     if (!walletsRes.ok) {
       setError(walletsRes.message);
-      setIsLoading(false);
+      if (financialRes.ok && financialRes.data) {
+      setFinancialSummary(financialRes.data);
+    } else {
+      setFinancialSummary(createEmptyFinancialSummary(selectedMonth));
+    }
+
+    setIsLoading(false);
       return;
     }
 
@@ -273,6 +303,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     } else {
       setSummary(createEmptySummary(selectedMonth));
       setMonthlySeries([]);
+    }
+
+    if (financialRes.ok && financialRes.data) {
+      setFinancialSummary(financialRes.data);
+    } else {
+      setFinancialSummary(createEmptyFinancialSummary(selectedMonth));
     }
 
     setIsLoading(false);
@@ -459,6 +495,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       categories,
       transactions,
       summary,
+      financialSummary,
       monthlySeries,
       isTransactionModalOpen,
       editingTransaction,
@@ -491,6 +528,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       categories,
       transactions,
       summary,
+      financialSummary,
       monthlySeries,
       isTransactionModalOpen,
       editingTransaction,
