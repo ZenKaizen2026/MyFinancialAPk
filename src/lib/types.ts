@@ -144,6 +144,15 @@ export interface MonthlyCashFlowItem {
   balance: number;
 }
 
+export interface WeeklyCashFlowItem {
+  week: 1 | 2 | 3 | 4;
+  label: string;
+  rangeLabel: string;
+  income: number;
+  expense: number;
+  net: number;
+}
+
 export interface CreateTransactionInput {
   walletId: string;
   toWalletId?: string | null;

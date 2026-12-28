@@ -25,6 +25,7 @@ import type {
   UpdateWalletInput,
   User,
   Wallet,
+  WeeklyCashFlowItem,
 } from "@/lib/types";
 
 export type MutationResult<T = void> =
@@ -55,6 +56,14 @@ interface BackendDashboardSummary {
   monthlySeries: Array<{
     month: string;
     label: string;
+    income: string;
+    expense: string;
+    net: string;
+  }>;
+  weeklySeries?: Array<{
+    week: 1 | 2 | 3 | 4;
+    label: string;
+    rangeLabel: string;
     income: string;
     expense: string;
     net: string;
@@ -154,6 +163,7 @@ interface FinanceContextValue {
   summary: DashboardSummary;
   financialSummary: FinancialSummary;
   monthlySeries: MonthlyCashFlowItem[];
+  weeklySeries: WeeklyCashFlowItem[];
 
   // Modal controls
   isTransactionModalOpen: boolean;
@@ -227,6 +237,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     () => createEmptyFinancialSummary(getCurrentMonthKey())
   );
   const [monthlySeries, setMonthlySeries] = React.useState<MonthlyCashFlowItem[]>([]);
+  const [weeklySeries, setWeeklySeries] = React.useState<WeeklyCashFlowItem[]>([]);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -321,9 +332,21 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           balance: currentBalanceNum,
         }))
       );
+
+      setWeeklySeries(
+        (s.weeklySeries ?? []).map((item) => ({
+          week: item.week,
+          label: item.label,
+          rangeLabel: item.rangeLabel,
+          income: Number(decimalStringToCents(item.income)) / 100,
+          expense: Number(decimalStringToCents(item.expense)) / 100,
+          net: Number(decimalStringToCents(item.net)) / 100,
+        }))
+      );
     } else {
       setSummary(createEmptySummary(selectedMonth));
       setMonthlySeries([]);
+      setWeeklySeries([]);
     }
 
     if (financialRes.ok && financialRes.data) {
@@ -559,6 +582,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       summary,
       financialSummary,
       monthlySeries,
+      weeklySeries,
       isTransactionModalOpen,
       editingTransaction,
       openCreateTransactionModal,
@@ -596,6 +620,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       summary,
       financialSummary,
       monthlySeries,
+      weeklySeries,
       isTransactionModalOpen,
       editingTransaction,
       openCreateTransactionModal,
