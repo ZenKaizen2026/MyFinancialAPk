@@ -1,4 +1,9 @@
-import { Prisma, TransactionType, type WalletType } from "@prisma/client";
+import {
+  AssetLiquidity,
+  Prisma,
+  WalletClassification,
+  type WalletType,
+} from "@prisma/client";
 import { centsToDecimalString, decimalStringToCents } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { ServiceError } from "@/lib/service-error";
@@ -8,6 +13,8 @@ export interface WalletDTO {
   id: string;
   name: string;
   type: WalletType;
+  classification: WalletClassification;
+  liquidityTier: AssetLiquidity | null;
   initialBalance: string;
   currentBalance: string;
   currency: string;
@@ -21,63 +28,71 @@ function normalizeDecimal(value: Prisma.Decimal | string | number): string {
   return centsToDecimalString(decimalStringToCents(raw));
 }
 
-function computeWalletBalanceCents(
-  initialBalance: Prisma.Decimal | string,
-  incomeSum: Prisma.Decimal | string | null | undefined,
-  expenseSum: Prisma.Decimal | string | null | undefined,
-): string {
-  const initialCents = decimalStringToCents(initialBalance.toString());
-  const incomeCents = incomeSum ? decimalStringToCents(incomeSum.toString()) : 0n;
-  const expenseCents = expenseSum ? decimalStringToCents(expenseSum.toString()) : 0n;
-  return centsToDecimalString(initialCents + incomeCents - expenseCents);
+function toWalletDTO(wallet: {
+  id: string;
+  name: string;
+  type: WalletType;
+  classification: WalletClassification;
+  liquidityTier: AssetLiquidity | null;
+  initialBalance: Prisma.Decimal;
+  currentBalance: Prisma.Decimal;
+  currency: string;
+  color: string | null;
+  icon: string | null;
+  createdAt: Date;
+}): WalletDTO {
+  return {
+    id: wallet.id,
+    name: wallet.name,
+    type: wallet.type,
+    classification: wallet.classification,
+    liquidityTier: wallet.liquidityTier,
+    initialBalance: normalizeDecimal(wallet.initialBalance),
+    currentBalance: normalizeDecimal(wallet.currentBalance),
+    currency: wallet.currency,
+    color: wallet.color,
+    icon: wallet.icon,
+    createdAt: wallet.createdAt.toISOString(),
+  };
+}
+
+/**
+ * Validasi nama dompet unik per pengguna secara case-insensitive.
+ */
+export async function ensureUniqueWalletName(
+  client: Pick<typeof prisma, "wallet">,
+  userId: string,
+  name: string,
+  excludeId?: string,
+): Promise<void> {
+  const duplicate = await client.wallet.findFirst({
+    where: {
+      userId,
+      name: {
+        equals: name.trim(),
+        mode: "insensitive",
+      },
+      ...(excludeId ? { NOT: { id: excludeId } } : {}),
+    },
+    select: { id: true },
+  });
+
+  if (duplicate) {
+    throw new ServiceError(
+      "CONFLICT",
+      "Nama dompet sudah digunakan. Silakan pilih nama yang berbeda.",
+      409,
+    );
+  }
 }
 
 export async function listWallets(userId: string): Promise<WalletDTO[]> {
-  const [wallets, groupedTotals] = await Promise.all([
-    prisma.wallet.findMany({
-      where: { userId },
-      orderBy: { createdAt: "asc" },
-    }),
-    prisma.transaction.groupBy({
-      by: ["walletId", "type"],
-      where: { userId },
-      _sum: { amount: true },
-    }),
-  ]);
-
-  const totalsByWallet = new Map<
-    string,
-    { income: Prisma.Decimal | null; expense: Prisma.Decimal | null }
-  >();
-
-  for (const row of groupedTotals) {
-    const entry = totalsByWallet.get(row.walletId) ?? { income: null, expense: null };
-    if (row.type === TransactionType.INCOME) {
-      entry.income = row._sum.amount;
-    } else if (row.type === TransactionType.EXPENSE) {
-      entry.expense = row._sum.amount;
-    }
-    totalsByWallet.set(row.walletId, entry);
-  }
-
-  return wallets.map((wallet) => {
-    const totals = totalsByWallet.get(wallet.id);
-    return {
-      id: wallet.id,
-      name: wallet.name,
-      type: wallet.type,
-      initialBalance: normalizeDecimal(wallet.initialBalance),
-      currentBalance: computeWalletBalanceCents(
-        wallet.initialBalance,
-        totals?.income,
-        totals?.expense,
-      ),
-      currency: wallet.currency,
-      color: wallet.color,
-      icon: wallet.icon,
-      createdAt: wallet.createdAt.toISOString(),
-    };
+  const wallets = await prisma.wallet.findMany({
+    where: { userId },
+    orderBy: { createdAt: "asc" },
   });
+
+  return wallets.map(toWalletDTO);
 }
 
 export async function getWalletById(userId: string, id: string): Promise<WalletDTO> {
@@ -89,65 +104,38 @@ export async function getWalletById(userId: string, id: string): Promise<WalletD
     throw new ServiceError("NOT_FOUND", "Dompet tidak ditemukan.", 404);
   }
 
-  const groupedTotals = await prisma.transaction.groupBy({
-    by: ["type"],
-    where: { userId, walletId: wallet.id },
-    _sum: { amount: true },
-  });
-
-  let income: Prisma.Decimal | null = null;
-  let expense: Prisma.Decimal | null = null;
-
-  for (const row of groupedTotals) {
-    if (row.type === TransactionType.INCOME) {
-      income = row._sum.amount;
-    } else if (row.type === TransactionType.EXPENSE) {
-      expense = row._sum.amount;
-    }
-  }
-
-  return {
-    id: wallet.id,
-    name: wallet.name,
-    type: wallet.type,
-    initialBalance: normalizeDecimal(wallet.initialBalance),
-    currentBalance: computeWalletBalanceCents(wallet.initialBalance, income, expense),
-    currency: wallet.currency,
-    color: wallet.color,
-    icon: wallet.icon,
-    createdAt: wallet.createdAt.toISOString(),
-  };
+  return toWalletDTO(wallet);
 }
 
 export async function createWallet(
   userId: string,
   input: CreateWalletInput,
 ): Promise<WalletDTO> {
+  await ensureUniqueWalletName(prisma, userId, input.name);
+
   const normalizedInitial = normalizeDecimal(input.initialBalance);
+  const classification = input.classification ?? WalletClassification.ASSET;
+  const liquidityTier =
+    classification === WalletClassification.LIABILITY
+      ? null
+      : (input.liquidityTier ?? AssetLiquidity.CASH_LIQUID);
 
   const wallet = await prisma.wallet.create({
     data: {
       userId,
-      name: input.name,
+      name: input.name.trim(),
       type: input.type,
+      classification,
+      liquidityTier,
       initialBalance: new Prisma.Decimal(normalizedInitial),
+      currentBalance: new Prisma.Decimal(normalizedInitial),
       currency: input.currency,
       color: input.color ?? null,
       icon: input.icon ?? null,
     },
   });
 
-  return {
-    id: wallet.id,
-    name: wallet.name,
-    type: wallet.type,
-    initialBalance: normalizedInitial,
-    currentBalance: normalizedInitial,
-    currency: wallet.currency,
-    color: wallet.color,
-    icon: wallet.icon,
-    createdAt: wallet.createdAt.toISOString(),
-  };
+  return toWalletDTO(wallet);
 }
 
 export async function updateWallet(
@@ -157,27 +145,62 @@ export async function updateWallet(
 ): Promise<WalletDTO> {
   const existing = await prisma.wallet.findFirst({
     where: { id, userId },
-    select: { id: true },
   });
 
   if (!existing) {
     throw new ServiceError("NOT_FOUND", "Dompet tidak ditemukan.", 404);
   }
 
-  await prisma.wallet.update({
+  if (input.name !== undefined) {
+    await ensureUniqueWalletName(prisma, userId, input.name, existing.id);
+  }
+
+  const nextClassification = input.classification ?? existing.classification;
+  const nextLiquidityTier =
+    nextClassification === WalletClassification.LIABILITY
+      ? null
+      : input.liquidityTier !== undefined
+        ? input.liquidityTier
+        : (existing.liquidityTier ?? AssetLiquidity.CASH_LIQUID);
+
+  let nextInitialDecimal: Prisma.Decimal | undefined;
+  let nextCurrentDecimal: Prisma.Decimal | undefined;
+
+  if (input.initialBalance !== undefined) {
+    const oldInitialCents = decimalStringToCents(existing.initialBalance.toString());
+    const newInitialCents = decimalStringToCents(input.initialBalance);
+    const oldCurrentCents = decimalStringToCents(existing.currentBalance.toString());
+    const nextCurrentCents = oldCurrentCents + (newInitialCents - oldInitialCents);
+
+    if (nextCurrentCents < 0n) {
+      throw new ServiceError(
+        "VALIDATION_ERROR",
+        "Perubahan saldo awal membuat saldo saat ini menjadi negatif.",
+        400,
+      );
+    }
+
+    nextInitialDecimal = new Prisma.Decimal(centsToDecimalString(newInitialCents));
+    nextCurrentDecimal = new Prisma.Decimal(centsToDecimalString(nextCurrentCents));
+  }
+
+  const updated = await prisma.wallet.update({
     where: { id: existing.id },
     data: {
-      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
       ...(input.type !== undefined ? { type: input.type } : {}),
-      ...(input.initialBalance !== undefined
-        ? { initialBalance: new Prisma.Decimal(normalizeDecimal(input.initialBalance)) }
+      ...(input.classification !== undefined ? { classification: nextClassification } : {}),
+      ...(input.classification !== undefined || input.liquidityTier !== undefined
+        ? { liquidityTier: nextLiquidityTier }
         : {}),
+      ...(nextInitialDecimal !== undefined ? { initialBalance: nextInitialDecimal } : {}),
+      ...(nextCurrentDecimal !== undefined ? { currentBalance: nextCurrentDecimal } : {}),
       ...(input.color !== undefined ? { color: input.color } : {}),
       ...(input.icon !== undefined ? { icon: input.icon } : {}),
     },
   });
 
-  return getWalletById(userId, existing.id);
+  return toWalletDTO(updated);
 }
 
 export async function deleteWallet(
@@ -193,14 +216,31 @@ export async function deleteWallet(
     throw new ServiceError("NOT_FOUND", "Dompet tidak ditemukan.", 404);
   }
 
-  const transactionCount = await prisma.transaction.count({
-    where: { userId, walletId: existing.id },
-  });
+  const [transactionCount, linkedGoal] = await Promise.all([
+    prisma.transaction.count({
+      where: {
+        userId,
+        OR: [{ walletId: existing.id }, { toWalletId: existing.id }],
+      },
+    }),
+    prisma.savingGoal.findUnique({
+      where: { walletId: existing.id },
+      select: { id: true },
+    }),
+  ]);
 
   if (transactionCount > 0) {
     throw new ServiceError(
       "CONFLICT",
       "Dompet tidak dapat dihapus karena masih memiliki transaksi terkait.",
+      409,
+    );
+  }
+
+  if (linkedGoal) {
+    throw new ServiceError(
+      "CONFLICT",
+      "Dompet tidak dapat dihapus karena masih terhubung dengan target tabungan.",
       409,
     );
   }
