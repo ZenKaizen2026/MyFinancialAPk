@@ -9,6 +9,7 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 ## [Unreleased]
 
 ### Added
+- File `LICENSE` dengan hak cipta penuh (**All Rights Reserved**) serta bagian lisensi pada `README.md`.
 - Fondasi dokumentasi alur kerja repositori (`CONTRIBUTING.md`, `CHANGELOG.md`) serta template Issue dan Pull Request di `.github/`.
 
 ---
