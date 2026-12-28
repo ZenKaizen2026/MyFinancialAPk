@@ -30,6 +30,15 @@ export interface MonthlySeriesItem {
   net: string;
 }
 
+export interface WeeklySeriesItem {
+  week: 1 | 2 | 3 | 4;
+  label: string;
+  rangeLabel: string;
+  income: string;
+  expense: string;
+  net: string;
+}
+
 export interface DailyCashflowItem {
   date: string;
   income: string;
@@ -44,6 +53,7 @@ export interface DashboardSummaryDTO {
   netCashflow: string;
   byCategory: CategoryBreakdownItem[];
   monthlySeries: MonthlySeriesItem[];
+  weeklySeries: WeeklySeriesItem[];
   dailyCashFlow: DailyCashflowItem[];
   recentTransactions: TransactionDTO[];
 }
@@ -114,6 +124,17 @@ function formatDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * Memetakan tanggal dalam bulan (1..31) ke 4 bucket mingguan tetap:
+ * M1: 1–7, M2: 8–14, M3: 15–21, M4: 22–akhir bulan.
+ */
+export function getMonthWeekBucket(dayOfMonth: number): 1 | 2 | 3 | 4 {
+  if (dayOfMonth <= 7) return 1;
+  if (dayOfMonth <= 14) return 2;
+  if (dayOfMonth <= 21) return 3;
+  return 4;
+}
+
 export async function getDashboardSummary(
   userId: string,
   month?: string,
@@ -162,6 +183,21 @@ export async function getDashboardSummary(
     monthBuckets.set(key, { label, income: 0n, expense: 0n });
   }
 
+  // Siapkan bucket 4 minggu tetap (M1: 1-7, M2: 8-14, M3: 15-21, M4: 22-akhir bulan)
+  const lastDayOfTargetMonth = targetEnd.getUTCDate();
+  const weekRanges: Record<1 | 2 | 3 | 4, string> = {
+    1: "1–7",
+    2: "8–14",
+    3: "15–21",
+    4: `22–${lastDayOfTargetMonth}`,
+  };
+  const weekBuckets = new Map<1 | 2 | 3 | 4, { income: bigint; expense: bigint }>([
+    [1, { income: 0n, expense: 0n }],
+    [2, { income: 0n, expense: 0n }],
+    [3, { income: 0n, expense: 0n }],
+    [4, { income: 0n, expense: 0n }],
+  ]);
+
   let monthlyIncomeCents = 0n;
   let monthlyExpenseCents = 0n;
 
@@ -191,13 +227,17 @@ export async function getDashboardSummary(
     if (txMonthKey === target.key) {
       const dayKey = formatDateKey(tx.date);
       const dayBucket = dailyTotals.get(dayKey) ?? { income: 0n, expense: 0n };
+      const weekNum = getMonthWeekBucket(tx.date.getUTCDate());
+      const weekBucket = weekBuckets.get(weekNum)!;
 
       if (tx.type === TransactionType.INCOME) {
         monthlyIncomeCents += amountCents;
         dayBucket.income += amountCents;
+        weekBucket.income += amountCents;
       } else {
         monthlyExpenseCents += amountCents;
         dayBucket.expense += amountCents;
+        weekBucket.expense += amountCents;
 
         if (tx.category) {
           const existingCat = categoryTotals.get(tx.category.id);
@@ -246,6 +286,18 @@ export async function getDashboardSummary(
     }),
   );
 
+  const weeklySeries: WeeklySeriesItem[] = ([1, 2, 3, 4] as const).map((week) => {
+    const bucket = weekBuckets.get(week)!;
+    return {
+      week,
+      label: `M${week}`,
+      rangeLabel: weekRanges[week],
+      income: centsToDecimalString(bucket.income),
+      expense: centsToDecimalString(bucket.expense),
+      net: centsToDecimalString(bucket.income - bucket.expense),
+    };
+  });
+
   const dailyCashFlow: DailyCashflowItem[] = Array.from(dailyTotals.entries())
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, bucket]) => ({
@@ -280,6 +332,7 @@ export async function getDashboardSummary(
     netCashflow: centsToDecimalString(monthlyIncomeCents - monthlyExpenseCents),
     byCategory,
     monthlySeries,
+    weeklySeries,
     dailyCashFlow,
     recentTransactions,
   };
