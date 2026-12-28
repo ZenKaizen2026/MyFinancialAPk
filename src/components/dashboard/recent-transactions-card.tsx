@@ -52,6 +52,7 @@ export function RecentTransactionsCard({
           <div className="space-y-2.5">
             {transactions.map((tx) => {
               const isIncome = tx.type === "INCOME";
+              const isTransfer = tx.type === "TRANSFER";
               return (
                 <div
                   key={tx.id}
@@ -61,32 +62,47 @@ export function RecentTransactionsCard({
                     <span
                       className={cn(
                         "flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-tile)]",
-                        isIncome
-                          ? "bg-[var(--income-bg)] text-[var(--income)]"
-                          : "bg-[var(--surface-card)] text-[var(--foreground-secondary)] border border-[var(--border-subtle)]"
+                        isTransfer
+                          ? "bg-sky-500/12 text-sky-700 dark:text-sky-300"
+                          : isIncome
+                            ? "bg-[var(--income-bg)] text-[var(--income)]"
+                            : "bg-[var(--surface-card)] text-[var(--foreground-secondary)] border border-[var(--border-subtle)]"
                       )}
                     >
                       <MyFinancialIcon
-                        name={resolveCategoryIcon(tx.categoryName)}
+                        name={
+                          isTransfer
+                            ? "act-transfer"
+                            : resolveCategoryIcon(tx.categoryName)
+                        }
                         size={16}
                       />
                     </span>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-[var(--foreground)] truncate">
-                        {tx.note ?? tx.categoryName}
+                        {tx.note ?? (isTransfer ? "Transfer" : tx.categoryName)}
                       </p>
                       <p className="text-[11px] text-[var(--muted-foreground)] truncate">
-                        {tx.walletName} • {formatShortDateID(tx.date)}
+                        {isTransfer && tx.toWalletName
+                          ? `${tx.walletName} → ${tx.toWalletName}`
+                          : tx.walletName}{" "}
+                        • {formatShortDateID(tx.date)}
                       </p>
                     </div>
                   </div>
                   <span
                     className={cn(
                       "text-xs sm:text-sm font-semibold tabular-nums shrink-0",
-                      isIncome ? "text-[var(--income)]" : "text-[var(--expense)]"
+                      isTransfer
+                        ? "text-sky-700 dark:text-sky-300"
+                        : isIncome
+                          ? "text-[var(--income)]"
+                          : "text-[var(--expense)]"
                     )}
                   >
-                    {isIncome ? "+" : "-"} {formatIDR(tx.amount)}
+                    {isTransfer
+                      ? `⇄ ${formatIDR(tx.amount)}`
+                      : `${isIncome ? "+" : "-"} ${formatIDR(tx.amount)}`}
                   </span>
                 </div>
               );
