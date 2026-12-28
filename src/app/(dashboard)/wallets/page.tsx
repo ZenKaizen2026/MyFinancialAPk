@@ -8,11 +8,13 @@ import { toast } from "sonner";
 import { MyFinancialIcon } from "@/components/icons/my-financial-icon";
 import { PageHeader } from "@/components/layout/page-header";
 import { useFinance } from "@/components/providers/finance-provider";
+import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
   CurrencyInput,
   normalizeToDecimalString,
 } from "@/components/shared/currency-input";
 import { EmptyState } from "@/components/shared/empty-state";
+import { SavingGoalsSection } from "@/components/wallets/saving-goals-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,6 +37,8 @@ export default function WalletsPage() {
 
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editingWallet, setEditingWallet] = React.useState<Wallet | null>(null);
+  const [deletingWallet, setDeletingWallet] = React.useState<Wallet | null>(null);
+  const [isDeletingWallet, setIsDeletingWallet] = React.useState(false);
 
   const form = useForm<WalletFormValues>({
     resolver: zodResolver(walletFormSchema),
@@ -112,15 +116,19 @@ export default function WalletsPage() {
     setModalOpen(false);
   };
 
-  const handleDelete = async (wallet: Wallet) => {
-    const res = await deleteWallet(wallet.id);
+  const confirmDeleteWallet = async () => {
+    if (!deletingWallet) return;
+    setIsDeletingWallet(true);
+    const res = await deleteWallet(deletingWallet.id);
+    setIsDeletingWallet(false);
     if (!res.ok) {
       toast.error("Tidak dapat menghapus dompet", {
         description: res.message,
       });
       return;
     }
-    toast.success(`Dompet "${wallet.name}" dihapus`);
+    toast.success(`Dompet "${deletingWallet.name}" dihapus`);
+    setDeletingWallet(null);
   };
 
   return (
@@ -209,7 +217,7 @@ export default function WalletsPage() {
                   variant="ghost"
                   size="sm"
                   className="text-[var(--expense)] hover:bg-[var(--expense-bg)] hover:text-[var(--expense)]"
-                  onClick={() => handleDelete(wallet)}
+                  onClick={() => setDeletingWallet(wallet)}
                 >
                   Hapus
                 </Button>
@@ -218,6 +226,22 @@ export default function WalletsPage() {
           ))}
         </div>
       )}
+
+      {/* Section Target Tabungan (Saving Goals) */}
+      <SavingGoalsSection />
+
+      {/* Pop-up Konfirmasi Hapus Dompet */}
+      <ConfirmDeleteDialog
+        open={Boolean(deletingWallet)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingWallet(null);
+        }}
+        title="Hapus Dompet?"
+        itemName={deletingWallet?.name}
+        description="Dompet yang sudah dihapus tidak dapat dikembalikan. Dompet yang masih memiliki transaksi atau target tabungan aktif tidak dapat dihapus."
+        isDeleting={isDeletingWallet}
+        onConfirm={confirmDeleteWallet}
+      />
 
       {/* Modal Akrilik Dompet */}
       <Dialog
