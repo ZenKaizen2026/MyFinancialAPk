@@ -10,6 +10,7 @@ export type MyFinancialIconName =
   | "nav-ai-assistant"
   | "nav-recommendations"
   | "act-add-plus"
+  | "act-transfer"
   | "act-calendar"
   | "act-notification"
   | "act-settings"

@@ -6,9 +6,17 @@ import type { MyFinancialIconName } from "@/components/icons/my-financial-icon";
  */
 export type DecimalString = string;
 
-export type WalletType = "CASH" | "BANK" | "EWALLET" | "OTHER";
+export type WalletType =
+  | "CASH"
+  | "BANK"
+  | "EWALLET"
+  | "INVESTMENT"
+  | "CREDIT_DEBT"
+  | "OTHER";
 
-export type TransactionType = "INCOME" | "EXPENSE";
+export type CategoryType = "INCOME" | "EXPENSE";
+
+export type TransactionType = "INCOME" | "EXPENSE" | "TRANSFER";
 
 export interface User {
   id: string;
@@ -32,7 +40,7 @@ export interface Wallet {
 export interface Category {
   id: string;
   name: string;
-  type: TransactionType;
+  type: CategoryType;
   icon: MyFinancialIconName | string | null;
   color: string | null;
   isDefault: boolean;
@@ -42,8 +50,11 @@ export interface Transaction {
   id: string;
   walletId: string;
   walletName: string;
-  categoryId: string;
+  toWalletId?: string | null;
+  toWalletName?: string | null;
+  categoryId: string | null;
   categoryName: string;
+  transferGroupId?: string | null;
   type: TransactionType;
   amount: DecimalString;
   date: string;
@@ -87,7 +98,8 @@ export interface MonthlyCashFlowItem {
 
 export interface CreateTransactionInput {
   walletId: string;
-  categoryId: string;
+  toWalletId?: string | null;
+  categoryId?: string | null;
   type: TransactionType;
   amount: DecimalString;
   date: string;
@@ -96,11 +108,44 @@ export interface CreateTransactionInput {
 
 export interface UpdateTransactionInput {
   walletId?: string;
-  categoryId?: string;
+  toWalletId?: string | null;
+  categoryId?: string | null;
   type?: TransactionType;
   amount?: DecimalString;
   date?: string;
   note?: string | null;
+}
+
+export interface CreateTransferPayload {
+  fromWalletId: string;
+  toWalletId: string;
+  amount: DecimalString;
+  adminFee?: DecimalString;
+  adminFeeCategoryId?: string | null;
+  date: string;
+  note?: string | null;
+}
+
+export interface CreateCodSettlementPayload {
+  fromWalletId: string;
+  toWalletId: string;
+  deductedAmount: DecimalString;
+  cashReceived: DecimalString;
+  incomeCategoryId?: string | null;
+  date: string;
+  note?: string | null;
+}
+
+export interface TransferMutationResponse {
+  transfer: Transaction;
+  adminFeeTransaction: Transaction | null;
+  transferGroupId: string | null;
+}
+
+export interface CodSettlementMutationResponse {
+  transfer: Transaction;
+  incomeTransaction: Transaction | null;
+  transferGroupId: string | null;
 }
 
 export interface CreateWalletInput {
@@ -122,7 +167,7 @@ export interface UpdateWalletInput {
 
 export interface CreateCategoryInput {
   name: string;
-  type: TransactionType;
+  type: CategoryType;
   icon?: MyFinancialIconName | null;
   color?: string | null;
 }
@@ -143,6 +188,7 @@ const VALID_CUSTOM_ICONS = new Set<MyFinancialIconName>([
   "nav-ai-assistant",
   "nav-recommendations",
   "act-add-plus",
+  "act-transfer",
   "act-calendar",
   "act-notification",
   "act-settings",
@@ -214,6 +260,8 @@ export const WALLET_TYPE_LABELS: Record<WalletType, string> = {
   CASH: "Tunai",
   BANK: "Rekening Bank",
   EWALLET: "E-Wallet",
+  INVESTMENT: "Investasi",
+  CREDIT_DEBT: "Kartu Kredit / Utang",
   OTHER: "Lainnya",
 };
 

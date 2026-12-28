@@ -345,7 +345,7 @@ export function computeDashboardSummary(
   const categoryMap = new Map<string, bigint>();
   let totalExpenseCents = 0n;
   for (const tx of activeTransactions) {
-    if (tx.type !== "EXPENSE") continue;
+    if (tx.type !== "EXPENSE" || !tx.categoryId) continue;
     const cents = decimalStringToCents(tx.amount);
     totalExpenseCents += cents;
     categoryMap.set(tx.categoryId, (categoryMap.get(tx.categoryId) ?? 0n) + cents);
