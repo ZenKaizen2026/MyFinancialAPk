@@ -1,4 +1,8 @@
-import { TransactionType } from "@prisma/client";
+import {
+  AssetLiquidity,
+  TransactionType,
+  WalletClassification,
+} from "@prisma/client";
 import {
   centsToDecimalString,
   decimalStringToCents,
@@ -42,6 +46,19 @@ export interface DashboardSummaryDTO {
   monthlySeries: MonthlySeriesItem[];
   dailyCashFlow: DailyCashflowItem[];
   recentTransactions: TransactionDTO[];
+}
+
+export interface FinancialSummaryDTO {
+  month: string;
+  totalAssets: string;
+  liquidAssets: string;
+  investmentAssets: string;
+  totalLiabilities: string;
+  netWorth: string;
+  liquidityRatio: number;
+  monthlyIncome: string;
+  monthlyExpense: string;
+  netCashflow: string;
 }
 
 const MONTH_LABELS_ID = [
@@ -126,6 +143,7 @@ export async function getDashboardSummary(
       where: { userId },
       include: {
         wallet: { select: { name: true } },
+        toWallet: { select: { name: true } },
         category: { select: { name: true, color: true, icon: true } },
       },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
@@ -240,6 +258,8 @@ export async function getDashboardSummary(
     id: tx.id,
     walletId: tx.walletId,
     walletName: tx.wallet.name,
+    toWalletId: tx.toWalletId ?? null,
+    toWalletName: tx.toWallet?.name ?? null,
     categoryId: tx.categoryId,
     categoryName: tx.category?.name ?? "Transfer",
     categoryColor: tx.category?.color ?? null,
@@ -261,5 +281,89 @@ export async function getDashboardSummary(
     monthlySeries,
     dailyCashFlow,
     recentTransactions,
+  };
+}
+
+/**
+ * Mengembalikan ringkasan kekayaan bersih (Net Worth), rasio likuiditas,
+ * total aset vs liabilitas, serta arus kas bulanan yang bebas dari transaksi TRANSFER.
+ */
+export async function getFinancialSummary(
+  userId: string,
+  month?: string,
+): Promise<FinancialSummaryDTO> {
+  const target = resolveTargetMonth(month);
+  const monthStart = new Date(Date.UTC(target.year, target.monthIndex, 1, 0, 0, 0, 0));
+  const monthEnd = new Date(Date.UTC(target.year, target.monthIndex + 1, 0, 23, 59, 59, 999));
+
+  const [wallets, cashflowTotals] = await Promise.all([
+    prisma.wallet.findMany({
+      where: { userId },
+      select: {
+        classification: true,
+        liquidityTier: true,
+        currentBalance: true,
+      },
+    }),
+    prisma.transaction.groupBy({
+      by: ["type"],
+      where: {
+        userId,
+        type: { in: [TransactionType.INCOME, TransactionType.EXPENSE] },
+        date: { gte: monthStart, lte: monthEnd },
+      },
+      _sum: { amount: true },
+    }),
+  ]);
+
+  let totalAssetsCents = 0n;
+  let liquidAssetsCents = 0n;
+  let investmentAssetsCents = 0n;
+  let totalLiabilitiesCents = 0n;
+
+  for (const w of wallets) {
+    const balanceCents = decimalStringToCents(w.currentBalance.toString());
+    if (w.classification === WalletClassification.LIABILITY) {
+      totalLiabilitiesCents += balanceCents;
+    } else {
+      totalAssetsCents += balanceCents;
+      if (w.liquidityTier === AssetLiquidity.INVESTMENT_FIXED) {
+        investmentAssetsCents += balanceCents;
+      } else {
+        liquidAssetsCents += balanceCents;
+      }
+    }
+  }
+
+  let monthlyIncomeCents = 0n;
+  let monthlyExpenseCents = 0n;
+  for (const row of cashflowTotals) {
+    const amountCents = row._sum.amount
+      ? decimalStringToCents(row._sum.amount.toString())
+      : 0n;
+    if (row.type === TransactionType.INCOME) {
+      monthlyIncomeCents = amountCents;
+    } else if (row.type === TransactionType.EXPENSE) {
+      monthlyExpenseCents = amountCents;
+    }
+  }
+
+  const netWorthCents = totalAssetsCents - totalLiabilitiesCents;
+  const liquidityRatio =
+    totalAssetsCents > 0n
+      ? Number((liquidAssetsCents * 1000n) / totalAssetsCents) / 10
+      : 0;
+
+  return {
+    month: target.key,
+    totalAssets: centsToDecimalString(totalAssetsCents),
+    liquidAssets: centsToDecimalString(liquidAssetsCents),
+    investmentAssets: centsToDecimalString(investmentAssetsCents),
+    totalLiabilities: centsToDecimalString(totalLiabilitiesCents),
+    netWorth: centsToDecimalString(netWorthCents),
+    liquidityRatio,
+    monthlyIncome: centsToDecimalString(monthlyIncomeCents),
+    monthlyExpense: centsToDecimalString(monthlyExpenseCents),
+    netCashflow: centsToDecimalString(monthlyIncomeCents - monthlyExpenseCents),
   };
 }
