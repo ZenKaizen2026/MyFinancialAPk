@@ -158,6 +158,8 @@ const VALID_CUSTOM_ICONS = new Set<MyFinancialIconName>([
   "cat-health",
   "wallet-bank",
   "wallet-ewallet",
+  "wallet-shopeepay",
+  "wallet-gopay",
 ]);
 
 export function resolveWalletIcon(

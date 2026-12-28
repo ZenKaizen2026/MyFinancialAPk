@@ -50,7 +50,15 @@ export const walletFormSchema = z.object({
     .string()
     .min(1, "Saldo awal wajib diisi.")
     .refine(isNonNegativeDecimalString, "Saldo awal tidak boleh bernilai negatif."),
-  icon: z.enum(["nav-wallets", "wallet-bank", "wallet-ewallet"]).optional(),
+  icon: z
+    .enum([
+      "nav-wallets",
+      "wallet-bank",
+      "wallet-ewallet",
+      "wallet-shopeepay",
+      "wallet-gopay",
+    ])
+    .optional(),
 });
 
 export type WalletFormValues = z.infer<typeof walletFormSchema>;
