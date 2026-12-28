@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   Prisma,
   TransactionType,
@@ -7,7 +8,9 @@ import { centsToDecimalString, decimalStringToCents } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { ServiceError } from "@/lib/service-error";
 import type {
+  CreateCodSettlementInput,
   CreateTransactionInput,
+  CreateTransferInput,
   TransactionFilterInput,
   UpdateTransactionInput,
 } from "@/lib/validations";
@@ -22,11 +25,24 @@ export interface TransactionDTO {
   categoryName: string;
   categoryColor: string | null;
   categoryIcon: string | null;
+  transferGroupId: string | null;
   type: TransactionType;
   amount: string;
   date: string;
   note: string | null;
   createdAt: string;
+}
+
+export interface TransferResult {
+  transfer: TransactionDTO;
+  adminFeeTransaction: TransactionDTO | null;
+  transferGroupId: string | null;
+}
+
+export interface CodSettlementResult {
+  transfer: TransactionDTO;
+  incomeTransaction: TransactionDTO | null;
+  transferGroupId: string | null;
 }
 
 export interface TransactionListResult {
@@ -68,6 +84,7 @@ function toTransactionDTO(tx: {
   walletId: string;
   toWalletId?: string | null;
   categoryId: string | null;
+  transferGroupId?: string | null;
   type: TransactionType;
   amount: Prisma.Decimal;
   date: Date;
@@ -87,6 +104,7 @@ function toTransactionDTO(tx: {
     categoryName: tx.category?.name ?? "Transfer",
     categoryColor: tx.category?.color ?? null,
     categoryIcon: tx.category?.icon ?? null,
+    transferGroupId: tx.transferGroupId ?? null,
     type: tx.type,
     amount: normalizeDecimal(tx.amount),
     date: tx.date.toISOString(),
@@ -559,7 +577,7 @@ export async function updateTransaction(
 export async function deleteTransaction(
   userId: string,
   id: string,
-): Promise<{ deletedId: string }> {
+): Promise<{ deletedId: string; deletedIds?: string[] }> {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.transaction.findFirst({
       where: { id, userId },
@@ -569,8 +587,20 @@ export async function deleteTransaction(
       throw new ServiceError("NOT_FOUND", "Transaksi tidak ditemukan.", 404);
     }
 
-    const walletIds = [existing.walletId, existing.toWalletId].filter(
-      (w): w is string => Boolean(w),
+    // Jika bagian dari transferGroupId (Transfer+AdminFee atau Settlement COD),
+    // rollback & hapus seluruh anggota grup secara atomik.
+    const groupTransactions = existing.transferGroupId
+      ? await tx.transaction.findMany({
+          where: { userId, transferGroupId: existing.transferGroupId },
+        })
+      : [existing];
+
+    const walletIds = Array.from(
+      new Set(
+        groupTransactions
+          .flatMap((item) => [item.walletId, item.toWalletId])
+          .filter((w): w is string => Boolean(w)),
+      ),
     );
 
     const wallets = await tx.wallet.findMany({
@@ -582,31 +612,411 @@ export async function deleteTransaction(
       wallets.map((w) => [w.id, w]),
     );
 
-    const wallet = walletsById.get(existing.walletId);
-    const toWallet = existing.toWalletId ? (walletsById.get(existing.toWalletId) ?? null) : null;
+    const deltas = new Map<string, bigint>();
 
-    if (!wallet) {
-      throw new ServiceError("NOT_FOUND", "Dompet tidak ditemukan.", 404);
+    for (const item of groupTransactions) {
+      const wallet = walletsById.get(item.walletId);
+      const toWallet = item.toWalletId ? (walletsById.get(item.toWalletId) ?? null) : null;
+
+      if (!wallet) {
+        throw new ServiceError("NOT_FOUND", "Dompet tidak ditemukan.", 404);
+      }
+
+      accumulateTransactionDeltas(
+        deltas,
+        {
+          type: item.type,
+          amountCents: decimalStringToCents(item.amount.toString()),
+          wallet,
+          toWallet,
+        },
+        -1n,
+      );
     }
+
+    await applyWalletDeltasStrictly(tx, walletsById, deltas);
+
+    const deletedIds = groupTransactions.map((item) => item.id);
+
+    if (deletedIds.length === 1) {
+      await tx.transaction.delete({
+        where: { id: existing.id },
+      });
+    } else {
+      await tx.transaction.deleteMany({
+        where: { userId, id: { in: deletedIds } },
+      });
+    }
+
+    return deletedIds.length > 1
+      ? { deletedId: existing.id, deletedIds }
+      : { deletedId: existing.id };
+  });
+}
+
+async function resolveAdminFeeCategoryId(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  requestedCategoryId?: string | null,
+): Promise<string> {
+  if (requestedCategoryId) {
+    const category = await tx.category.findFirst({
+      where: { id: requestedCategoryId, userId },
+      select: { id: true, type: true },
+    });
+
+    if (!category) {
+      throw new ServiceError("NOT_FOUND", "Kategori biaya admin tidak ditemukan.", 404);
+    }
+
+    if (category.type !== TransactionType.EXPENSE) {
+      throw new ServiceError(
+        "VALIDATION_ERROR",
+        "Kategori biaya admin harus bertipe Pengeluaran.",
+        400,
+      );
+    }
+
+    return category.id;
+  }
+
+  const existing = await tx.category.findFirst({
+    where: {
+      userId,
+      type: TransactionType.EXPENSE,
+      name: { equals: "Biaya Admin", mode: "insensitive" },
+    },
+    select: { id: true },
+  });
+
+  if (existing) {
+    return existing.id;
+  }
+
+  const created = await tx.category.create({
+    data: {
+      userId,
+      name: "Biaya Admin",
+      type: TransactionType.EXPENSE,
+      icon: "cat-bills",
+      color: "#F59E0B",
+      isDefault: false,
+    },
+    select: { id: true },
+  });
+
+  return created.id;
+}
+
+/**
+ * Transfer Antar Dompet Atomik (dengan dukungan Biaya Admin opsional).
+ * - TRANSFER netral terhadap totalIncome, totalExpense, dan Net Worth.
+ * - Jika adminFee > 0, dompet asal terpotong `amount + adminFee` dan adminFee tercatat sebagai EXPENSE terikat `transferGroupId`.
+ */
+export async function createTransfer(
+  userId: string,
+  input: CreateTransferInput,
+): Promise<TransferResult> {
+  const normalizedAmount = normalizeDecimal(input.amount);
+  const amountCents = decimalStringToCents(normalizedAmount);
+  const normalizedFee = normalizeDecimal(input.adminFee ?? "0.00");
+  const adminFeeCents = decimalStringToCents(normalizedFee);
+
+  if (amountCents <= 0n) {
+    throw new ServiceError("VALIDATION_ERROR", "Nominal transfer harus lebih besar dari 0.", 400);
+  }
+
+  if (adminFeeCents < 0n) {
+    throw new ServiceError("VALIDATION_ERROR", "Biaya admin tidak boleh negatif.", 400);
+  }
+
+  if (input.fromWalletId === input.toWalletId) {
+    throw new ServiceError(
+      "VALIDATION_ERROR",
+      "Dompet tujuan harus berbeda dengan dompet asal.",
+      400,
+    );
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const wallets = await tx.wallet.findMany({
+      where: { userId, id: { in: [input.fromWalletId, input.toWalletId] } },
+      select: { id: true, name: true, classification: true, currentBalance: true },
+    });
+
+    const fromWallet = wallets.find((w) => w.id === input.fromWalletId);
+    const toWallet = wallets.find((w) => w.id === input.toWalletId);
+
+    if (!fromWallet) {
+      throw new ServiceError("NOT_FOUND", "Dompet asal tidak ditemukan.", 404);
+    }
+
+    if (!toWallet) {
+      throw new ServiceError("NOT_FOUND", "Dompet tujuan tidak ditemukan.", 404);
+    }
+
+    const walletsById = new Map<string, WalletBalanceSnapshot>([
+      [fromWallet.id, fromWallet],
+      [toWallet.id, toWallet],
+    ]);
 
     const deltas = new Map<string, bigint>();
     accumulateTransactionDeltas(
       deltas,
       {
-        type: existing.type,
-        amountCents: decimalStringToCents(existing.amount.toString()),
-        wallet,
+        type: TransactionType.TRANSFER,
+        amountCents,
+        wallet: fromWallet,
         toWallet,
       },
-      -1n,
+      1n,
     );
+
+    let feeCategoryId: string | null = null;
+    if (adminFeeCents > 0n) {
+      feeCategoryId = await resolveAdminFeeCategoryId(
+        tx,
+        userId,
+        input.adminFeeCategoryId,
+      );
+      accumulateTransactionDeltas(
+        deltas,
+        {
+          type: TransactionType.EXPENSE,
+          amountCents: adminFeeCents,
+          wallet: fromWallet,
+        },
+        1n,
+      );
+    }
 
     await applyWalletDeltasStrictly(tx, walletsById, deltas);
 
-    await tx.transaction.delete({
-      where: { id: existing.id },
+    const transferGroupId = adminFeeCents > 0n ? randomUUID() : null;
+    const txDate = new Date(input.date);
+    const trimmedNote = input.note?.trim() || null;
+
+    const transferRecord = await tx.transaction.create({
+      data: {
+        userId,
+        walletId: fromWallet.id,
+        toWalletId: toWallet.id,
+        categoryId: null,
+        transferGroupId,
+        type: TransactionType.TRANSFER,
+        amount: new Prisma.Decimal(normalizedAmount),
+        date: txDate,
+        note: trimmedNote,
+      },
+      include: {
+        wallet: { select: { name: true } },
+        toWallet: { select: { name: true } },
+        category: { select: { name: true, color: true, icon: true } },
+      },
     });
 
-    return { deletedId: existing.id };
+    let feeRecord: TransactionDTO | null = null;
+    if (adminFeeCents > 0n && feeCategoryId) {
+      const createdFee = await tx.transaction.create({
+        data: {
+          userId,
+          walletId: fromWallet.id,
+          toWalletId: null,
+          categoryId: feeCategoryId,
+          transferGroupId,
+          type: TransactionType.EXPENSE,
+          amount: new Prisma.Decimal(normalizedFee),
+          date: txDate,
+          note: trimmedNote
+            ? `Biaya admin transfer (${fromWallet.name} → ${toWallet.name}) — ${trimmedNote}`
+            : `Biaya admin transfer (${fromWallet.name} → ${toWallet.name})`,
+        },
+        include: {
+          wallet: { select: { name: true } },
+          toWallet: { select: { name: true } },
+          category: { select: { name: true, color: true, icon: true } },
+        },
+      });
+      feeRecord = toTransactionDTO(createdFee);
+    }
+
+    return {
+      transfer: toTransactionDTO(transferRecord),
+      adminFeeTransaction: feeRecord,
+      transferGroupId,
+    };
+  });
+}
+
+/**
+ * Mode Cepat Mutasi / Settlement COD (Kasus Driver Ojol):
+ * - Saldo dompet asal terpotong X (`deductedAmount`), dompet tujuan menerima tunai Y (`cashReceived`).
+ * - Dalam satu transaksi atomik:
+ *   (a) TRANSFER sebesar X dari Dompet Asal ke Dompet Tujuan.
+ *   (b) Jika Y > X, INCOME sebesar (Y - X) ke Dompet Tujuan dengan kategori pendapatan.
+ */
+export async function createCodSettlement(
+  userId: string,
+  input: CreateCodSettlementInput,
+): Promise<CodSettlementResult> {
+  const normalizedDeducted = normalizeDecimal(input.deductedAmount);
+  const normalizedReceived = normalizeDecimal(input.cashReceived);
+  const deductedCents = decimalStringToCents(normalizedDeducted);
+  const receivedCents = decimalStringToCents(normalizedReceived);
+  const netIncomeCents = receivedCents - deductedCents;
+
+  if (deductedCents <= 0n || receivedCents <= 0n) {
+    throw new ServiceError("VALIDATION_ERROR", "Nominal COD harus lebih besar dari 0.", 400);
+  }
+
+  if (netIncomeCents < 0n) {
+    throw new ServiceError(
+      "VALIDATION_ERROR",
+      "Total tunai diterima tidak boleh lebih kecil dari saldo terpotong.",
+      400,
+    );
+  }
+
+  if (input.fromWalletId === input.toWalletId) {
+    throw new ServiceError(
+      "VALIDATION_ERROR",
+      "Dompet penerima harus berbeda dengan dompet terpotong.",
+      400,
+    );
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const wallets = await tx.wallet.findMany({
+      where: { userId, id: { in: [input.fromWalletId, input.toWalletId] } },
+      select: { id: true, name: true, classification: true, currentBalance: true },
+    });
+
+    const fromWallet = wallets.find((w) => w.id === input.fromWalletId);
+    const toWallet = wallets.find((w) => w.id === input.toWalletId);
+
+    if (!fromWallet) {
+      throw new ServiceError("NOT_FOUND", "Dompet terpotong tidak ditemukan.", 404);
+    }
+
+    if (!toWallet) {
+      throw new ServiceError("NOT_FOUND", "Dompet penerima tidak ditemukan.", 404);
+    }
+
+    let incomeCategoryId: string | null = null;
+    if (netIncomeCents > 0n) {
+      if (!input.incomeCategoryId) {
+        throw new ServiceError(
+          "VALIDATION_ERROR",
+          "Kategori pendapatan wajib dipilih untuk selisih pendapatan COD.",
+          400,
+        );
+      }
+
+      const category = await tx.category.findFirst({
+        where: { id: input.incomeCategoryId, userId },
+        select: { id: true, type: true },
+      });
+
+      if (!category) {
+        throw new ServiceError("NOT_FOUND", "Kategori pendapatan tidak ditemukan.", 404);
+      }
+
+      if (category.type !== TransactionType.INCOME) {
+        throw new ServiceError(
+          "VALIDATION_ERROR",
+          "Kategori selisih COD harus bertipe Pemasukan.",
+          400,
+        );
+      }
+
+      incomeCategoryId = category.id;
+    }
+
+    const walletsById = new Map<string, WalletBalanceSnapshot>([
+      [fromWallet.id, fromWallet],
+      [toWallet.id, toWallet],
+    ]);
+
+    const deltas = new Map<string, bigint>();
+    accumulateTransactionDeltas(
+      deltas,
+      {
+        type: TransactionType.TRANSFER,
+        amountCents: deductedCents,
+        wallet: fromWallet,
+        toWallet,
+      },
+      1n,
+    );
+
+    if (netIncomeCents > 0n) {
+      accumulateTransactionDeltas(
+        deltas,
+        {
+          type: TransactionType.INCOME,
+          amountCents: netIncomeCents,
+          wallet: toWallet,
+        },
+        1n,
+      );
+    }
+
+    await applyWalletDeltasStrictly(tx, walletsById, deltas);
+
+    const transferGroupId = netIncomeCents > 0n ? randomUUID() : null;
+    const txDate = new Date(input.date);
+    const trimmedNote = input.note?.trim() || null;
+
+    const transferRecord = await tx.transaction.create({
+      data: {
+        userId,
+        walletId: fromWallet.id,
+        toWalletId: toWallet.id,
+        categoryId: null,
+        transferGroupId,
+        type: TransactionType.TRANSFER,
+        amount: new Prisma.Decimal(normalizedDeducted),
+        date: txDate,
+        note: trimmedNote
+          ? `Mutasi COD — ${trimmedNote}`
+          : `Mutasi COD (${fromWallet.name} → ${toWallet.name})`,
+      },
+      include: {
+        wallet: { select: { name: true } },
+        toWallet: { select: { name: true } },
+        category: { select: { name: true, color: true, icon: true } },
+      },
+    });
+
+    let incomeRecord: TransactionDTO | null = null;
+    if (netIncomeCents > 0n && incomeCategoryId) {
+      const createdIncome = await tx.transaction.create({
+        data: {
+          userId,
+          walletId: toWallet.id,
+          toWalletId: null,
+          categoryId: incomeCategoryId,
+          transferGroupId,
+          type: TransactionType.INCOME,
+          amount: new Prisma.Decimal(centsToDecimalString(netIncomeCents)),
+          date: txDate,
+          note: trimmedNote
+            ? `Pendapatan bersih COD — ${trimmedNote}`
+            : `Pendapatan bersih COD (${fromWallet.name} → ${toWallet.name})`,
+        },
+        include: {
+          wallet: { select: { name: true } },
+          toWallet: { select: { name: true } },
+          category: { select: { name: true, color: true, icon: true } },
+        },
+      });
+      incomeRecord = toTransactionDTO(createdIncome);
+    }
+
+    return {
+      transfer: toTransactionDTO(transferRecord),
+      incomeTransaction: incomeRecord,
+      transferGroupId,
+    };
   });
 }
