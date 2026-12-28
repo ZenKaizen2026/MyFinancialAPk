@@ -24,6 +24,7 @@ vi.mock("@/lib/prisma", () => ({
 import {
   getDashboardSummary,
   getFinancialSummary,
+  getMonthWeekBucket,
 } from "@/services/dashboard.service";
 
 describe("dashboard.service", () => {
@@ -116,6 +117,51 @@ describe("dashboard.service", () => {
     expect(summary.netCashflow).toBe("250000.05");
     expect(summary.byCategory).toHaveLength(2);
     expect(summary.recentTransactions).toHaveLength(1);
+    expect(summary.weeklySeries).toEqual([
+      {
+        week: 1,
+        label: "M1",
+        rangeLabel: "1–7",
+        income: "500000.10",
+        expense: "250000.05",
+        net: "250000.05",
+      },
+      {
+        week: 2,
+        label: "M2",
+        rangeLabel: "8–14",
+        income: "0.00",
+        expense: "0.00",
+        net: "0.00",
+      },
+      {
+        week: 3,
+        label: "M3",
+        rangeLabel: "15–21",
+        income: "0.00",
+        expense: "0.00",
+        net: "0.00",
+      },
+      {
+        week: 4,
+        label: "M4",
+        rangeLabel: "22–31",
+        income: "0.00",
+        expense: "0.00",
+        net: "0.00",
+      },
+    ]);
+  });
+
+  it("memetakan tanggal 1–31 ke 4 bucket mingguan tetap (M1–M4) secara akurat", () => {
+    expect(getMonthWeekBucket(1)).toBe(1);
+    expect(getMonthWeekBucket(7)).toBe(1);
+    expect(getMonthWeekBucket(8)).toBe(2);
+    expect(getMonthWeekBucket(14)).toBe(2);
+    expect(getMonthWeekBucket(15)).toBe(3);
+    expect(getMonthWeekBucket(21)).toBe(3);
+    expect(getMonthWeekBucket(22)).toBe(4);
+    expect(getMonthWeekBucket(31)).toBe(4);
   });
 
   it("getFinancialSummary menghitung Net Worth, rasio likuiditas, aset vs liabilitas, dan cashflow bebas TRANSFER", async () => {
