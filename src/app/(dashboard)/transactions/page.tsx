@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { MyFinancialIcon } from "@/components/icons/my-financial-icon";
 import { PageHeader } from "@/components/layout/page-header";
 import { useFinance } from "@/components/providers/finance-provider";
+import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import {
   formatShortDateID,
   resolveCategoryIcon,
   resolveWalletIcon,
+  type Transaction,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +53,8 @@ export default function TransactionsPage() {
   const [startDate, setStartDate] = React.useState("");
   const [endDate, setEndDate] = React.useState("");
   const [page, setPage] = React.useState(1);
+  const [deletingTx, setDeletingTx] = React.useState<Transaction | null>(null);
+  const [isDeletingTx, setIsDeletingTx] = React.useState(false);
 
   const hasActiveFilter = Boolean(
     search.trim() ||
@@ -106,8 +110,12 @@ export default function TransactionsPage() {
     setPage(1);
   }, [search, typeFilter, walletFilter, categoryFilter, startDate, endDate]);
 
-  const handleDelete = async (id: string, label: string) => {
-    const res = await deleteTransaction(id);
+  const confirmDeleteTx = async () => {
+    if (!deletingTx) return;
+    setIsDeletingTx(true);
+    const label = deletingTx.note ?? deletingTx.categoryName;
+    const res = await deleteTransaction(deletingTx.id);
+    setIsDeletingTx(false);
     if (!res.ok) {
       toast.error("Gagal menghapus transaksi", { description: res.message });
       return;
@@ -115,6 +123,7 @@ export default function TransactionsPage() {
     toast.success("Transaksi dihapus", {
       description: `"${label}" telah dihapus dan saldo dompet disesuaikan.`,
     });
+    setDeletingTx(null);
   };
 
   return (
@@ -324,9 +333,7 @@ export default function TransactionsPage() {
                               variant="ghost"
                               size="sm"
                               className="text-[var(--expense)] hover:bg-[var(--expense-bg)] hover:text-[var(--expense)]"
-                              onClick={() =>
-                                handleDelete(tx.id, tx.note ?? tx.categoryName)
-                              }
+                              onClick={() => setDeletingTx(tx)}
                             >
                               Hapus
                             </Button>
@@ -419,9 +426,7 @@ export default function TransactionsPage() {
                           variant="ghost"
                           size="sm"
                           className="text-[var(--expense)]"
-                          onClick={() =>
-                            handleDelete(tx.id, tx.note ?? tx.categoryName)
-                          }
+                          onClick={() => setDeletingTx(tx)}
                         >
                           Hapus
                         </Button>
@@ -464,6 +469,30 @@ export default function TransactionsPage() {
           </>
         )}
       </Card>
+      {/* Pop-up Konfirmasi Hapus Transaksi */}
+      <ConfirmDeleteDialog
+        open={Boolean(deletingTx)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingTx(null);
+        }}
+        title={
+          deletingTx?.type === "TRANSFER"
+            ? "Hapus Transaksi Transfer?"
+            : "Hapus Transaksi?"
+        }
+        itemName={
+          deletingTx
+            ? `${deletingTx.note ?? deletingTx.categoryName} (${formatIDR(deletingTx.amount)})`
+            : undefined
+        }
+        description={
+          deletingTx?.transferGroupId
+            ? "Transaksi ini terikat dalam satu paket Transfer/COD. Menghapusnya akan membatalkan seluruh pasangan transaksi terkait (biaya admin / pendapatan COD) dan mengembalikan saldo kedua dompet secara otomatis."
+            : "Transaksi akan dihapus permanen dan saldo dompet terkait akan otomatis dikembalikan."
+        }
+        isDeleting={isDeletingTx}
+        onConfirm={confirmDeleteTx}
+      />
     </div>
   );
 }

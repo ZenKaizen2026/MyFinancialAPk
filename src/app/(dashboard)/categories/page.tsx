@@ -10,6 +10,7 @@ import {
 } from "@/components/icons/my-financial-icon";
 import { PageHeader } from "@/components/layout/page-header";
 import { useFinance } from "@/components/providers/finance-provider";
+import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,8 @@ export default function CategoriesPage() {
   const [activeType, setActiveType] = React.useState<"EXPENSE" | "INCOME">("EXPENSE");
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editingCategory, setEditingCategory] = React.useState<Category | null>(null);
+  const [deletingCategory, setDeletingCategory] = React.useState<Category | null>(null);
+  const [isDeletingCategory, setIsDeletingCategory] = React.useState(false);
 
   const form = useForm<CategoryFormValues>({
     resolver: zodResolver(categoryFormSchema),
@@ -105,15 +108,19 @@ export default function CategoriesPage() {
     setModalOpen(false);
   };
 
-  const handleDelete = async (category: Category) => {
-    const res = await deleteCategory(category.id);
+  const confirmDeleteCategory = async () => {
+    if (!deletingCategory) return;
+    setIsDeletingCategory(true);
+    const res = await deleteCategory(deletingCategory.id);
+    setIsDeletingCategory(false);
     if (!res.ok) {
       toast.error("Kategori tidak dapat dihapus", {
         description: res.message,
       });
       return;
     }
-    toast.success(`Kategori "${category.name}" dihapus`);
+    toast.success(`Kategori "${deletingCategory.name}" dihapus`);
+    setDeletingCategory(null);
   };
 
   return (
@@ -193,7 +200,7 @@ export default function CategoriesPage() {
                   variant="ghost"
                   size="sm"
                   className="text-[var(--expense)] hover:bg-[var(--expense-bg)] hover:text-[var(--expense)]"
-                  onClick={() => handleDelete(cat)}
+                  onClick={() => setDeletingCategory(cat)}
                 >
                   Hapus
                 </Button>
@@ -269,6 +276,18 @@ export default function CategoriesPage() {
           </div>
         </form>
       </Dialog>
+      {/* Pop-up Konfirmasi Hapus Kategori */}
+      <ConfirmDeleteDialog
+        open={Boolean(deletingCategory)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingCategory(null);
+        }}
+        title="Hapus Kategori?"
+        itemName={deletingCategory?.name}
+        description="Kategori yang sudah dihapus tidak dapat dikembalikan. Kategori yang masih digunakan oleh transaksi tidak dapat dihapus."
+        isDeleting={isDeletingCategory}
+        onConfirm={confirmDeleteCategory}
+      />
     </div>
   );
 }
