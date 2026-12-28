@@ -1,13 +1,13 @@
-import { Prisma, TransactionType } from "@prisma/client";
+import { Prisma, TransactionType, type WalletType } from "@prisma/client";
 import { centsToDecimalString, decimalStringToCents } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { ServiceError } from "@/lib/service-error";
-import type { CreateWalletInput, UpdateWalletInput, WalletTypeValue } from "@/lib/validations";
+import type { CreateWalletInput, UpdateWalletInput } from "@/lib/validations";
 
 export interface WalletDTO {
   id: string;
   name: string;
-  type: WalletTypeValue;
+  type: WalletType;
   initialBalance: string;
   currentBalance: string;
   currency: string;
@@ -54,7 +54,7 @@ export async function listWallets(userId: string): Promise<WalletDTO[]> {
     const entry = totalsByWallet.get(row.walletId) ?? { income: null, expense: null };
     if (row.type === TransactionType.INCOME) {
       entry.income = row._sum.amount;
-    } else {
+    } else if (row.type === TransactionType.EXPENSE) {
       entry.expense = row._sum.amount;
     }
     totalsByWallet.set(row.walletId, entry);
@@ -101,7 +101,7 @@ export async function getWalletById(userId: string, id: string): Promise<WalletD
   for (const row of groupedTotals) {
     if (row.type === TransactionType.INCOME) {
       income = row._sum.amount;
-    } else {
+    } else if (row.type === TransactionType.EXPENSE) {
       expense = row._sum.amount;
     }
   }

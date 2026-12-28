@@ -30,7 +30,7 @@ export async function listCategories(
   return categories.map((cat) => ({
     id: cat.id,
     name: cat.name,
-    type: cat.type,
+    type: cat.type as TransactionTypeValue,
     icon: cat.icon,
     color: cat.color,
     isDefault: cat.isDefault,
@@ -72,7 +72,7 @@ export async function createCategory(
   return {
     id: category.id,
     name: category.name,
-    type: category.type,
+    type: category.type as TransactionTypeValue,
     icon: category.icon,
     color: category.color,
     isDefault: category.isDefault,
@@ -124,7 +124,7 @@ export async function updateCategory(
   return {
     id: updated.id,
     name: updated.name,
-    type: updated.type,
+    type: updated.type as TransactionTypeValue,
     icon: updated.icon,
     color: updated.color,
     isDefault: updated.isDefault,

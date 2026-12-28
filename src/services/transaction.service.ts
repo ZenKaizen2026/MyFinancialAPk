@@ -1,11 +1,10 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type TransactionType } from "@prisma/client";
 import { centsToDecimalString, decimalStringToCents } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { ServiceError } from "@/lib/service-error";
 import type {
   CreateTransactionInput,
   TransactionFilterInput,
-  TransactionTypeValue,
   UpdateTransactionInput,
 } from "@/lib/validations";
 
@@ -13,11 +12,11 @@ export interface TransactionDTO {
   id: string;
   walletId: string;
   walletName: string;
-  categoryId: string;
+  categoryId: string | null;
   categoryName: string;
   categoryColor: string | null;
   categoryIcon: string | null;
-  type: TransactionTypeValue;
+  type: TransactionType;
   amount: string;
   date: string;
   note: string | null;
@@ -55,23 +54,23 @@ function parseEndDate(value: string): Date {
 function toTransactionDTO(tx: {
   id: string;
   walletId: string;
-  categoryId: string;
-  type: TransactionTypeValue;
+  categoryId: string | null;
+  type: TransactionType;
   amount: Prisma.Decimal;
   date: Date;
   note: string | null;
   createdAt: Date;
   wallet: { name: string };
-  category: { name: string; color: string | null; icon: string | null };
+  category: { name: string; color: string | null; icon: string | null } | null;
 }): TransactionDTO {
   return {
     id: tx.id,
     walletId: tx.walletId,
     walletName: tx.wallet.name,
     categoryId: tx.categoryId,
-    categoryName: tx.category.name,
-    categoryColor: tx.category.color,
-    categoryIcon: tx.category.icon,
+    categoryName: tx.category?.name ?? "Transfer",
+    categoryColor: tx.category?.color ?? null,
+    categoryIcon: tx.category?.icon ?? null,
     type: tx.type,
     amount: normalizeDecimal(tx.amount),
     date: tx.date.toISOString(),
@@ -225,6 +224,10 @@ export async function updateTransaction(
   const targetWalletId = input.walletId ?? existing.walletId;
   const targetCategoryId = input.categoryId ?? existing.categoryId;
   const targetType = input.type ?? existing.type;
+
+  if (!targetCategoryId) {
+    throw new ServiceError("VALIDATION_ERROR", "Kategori wajib diisi untuk transaksi ini.", 400);
+  }
 
   const [wallet, category] = await Promise.all([
     input.walletId !== undefined

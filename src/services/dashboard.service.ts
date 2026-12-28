@@ -154,6 +154,10 @@ export async function getDashboardSummary(
   const dailyTotals = new Map<string, { income: bigint; expense: bigint }>();
 
   for (const tx of windowTransactions) {
+    if (tx.type === TransactionType.TRANSFER) {
+      continue;
+    }
+
     const amountCents = decimalStringToCents(tx.amount.toString());
     const txMonthKey = formatMonthKey(tx.date);
 
@@ -177,17 +181,19 @@ export async function getDashboardSummary(
         monthlyExpenseCents += amountCents;
         dayBucket.expense += amountCents;
 
-        const existingCat = categoryTotals.get(tx.category.id);
-        if (existingCat) {
-          existingCat.total += amountCents;
-        } else {
-          categoryTotals.set(tx.category.id, {
-            categoryId: tx.category.id,
-            categoryName: tx.category.name,
-            color: tx.category.color,
-            icon: tx.category.icon,
-            total: amountCents,
-          });
+        if (tx.category) {
+          const existingCat = categoryTotals.get(tx.category.id);
+          if (existingCat) {
+            existingCat.total += amountCents;
+          } else {
+            categoryTotals.set(tx.category.id, {
+              categoryId: tx.category.id,
+              categoryName: tx.category.name,
+              color: tx.category.color,
+              icon: tx.category.icon,
+              total: amountCents,
+            });
+          }
         }
       }
 
@@ -235,9 +241,9 @@ export async function getDashboardSummary(
     walletId: tx.walletId,
     walletName: tx.wallet.name,
     categoryId: tx.categoryId,
-    categoryName: tx.category.name,
-    categoryColor: tx.category.color,
-    categoryIcon: tx.category.icon,
+    categoryName: tx.category?.name ?? "Transfer",
+    categoryColor: tx.category?.color ?? null,
+    categoryIcon: tx.category?.icon ?? null,
     type: tx.type,
     amount: centsToDecimalString(decimalStringToCents(tx.amount.toString())),
     date: tx.date.toISOString(),
