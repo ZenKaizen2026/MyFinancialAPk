@@ -264,6 +264,7 @@ export async function getDashboardSummary(
     categoryName: tx.category?.name ?? "Transfer",
     categoryColor: tx.category?.color ?? null,
     categoryIcon: tx.category?.icon ?? null,
+    transferGroupId: tx.transferGroupId ?? null,
     type: tx.type,
     amount: centsToDecimalString(decimalStringToCents(tx.amount.toString())),
     date: tx.date.toISOString(),
