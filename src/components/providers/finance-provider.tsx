@@ -5,12 +5,17 @@ import { useSession } from "@/lib/auth-client";
 import { decimalStringToCents } from "@/lib/money";
 import type {
   Category,
+  CodSettlementMutationResponse,
   CreateCategoryInput,
+  CreateCodSettlementPayload,
   CreateTransactionInput,
+  CreateTransferPayload,
   CreateWalletInput,
   DashboardSummary,
   MonthlyCashFlowItem,
   Transaction,
+  TransactionType,
+  TransferMutationResponse,
   UpdateCategoryInput,
   UpdateTransactionInput,
   UpdateWalletInput,
@@ -132,10 +137,10 @@ interface FinanceContextValue {
   // Modal controls
   isTransactionModalOpen: boolean;
   editingTransaction: Transaction | null;
-  openCreateTransactionModal: (defaultType?: "INCOME" | "EXPENSE") => void;
+  openCreateTransactionModal: (defaultType?: TransactionType) => void;
   openEditTransactionModal: (tx: Transaction) => void;
   closeTransactionModal: () => void;
-  defaultTransactionType: "INCOME" | "EXPENSE";
+  defaultTransactionType: TransactionType;
 
   isReportsModalOpen: boolean;
   openReportsModal: () => void;
@@ -145,6 +150,12 @@ interface FinanceContextValue {
   createTransaction: (
     input: CreateTransactionInput
   ) => Promise<MutationResult<Transaction>>;
+  createTransfer: (
+    input: CreateTransferPayload
+  ) => Promise<MutationResult<TransferMutationResponse>>;
+  createCodSettlement: (
+    input: CreateCodSettlementPayload
+  ) => Promise<MutationResult<CodSettlementMutationResponse>>;
   updateTransaction: (
     id: string,
     input: UpdateTransactionInput
@@ -187,7 +198,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   const [isTransactionModalOpen, setIsTransactionModalOpen] = React.useState(false);
   const [editingTransaction, setEditingTransaction] = React.useState<Transaction | null>(null);
-  const [defaultTransactionType, setDefaultTransactionType] = React.useState<"INCOME" | "EXPENSE">(
+  const [defaultTransactionType, setDefaultTransactionType] = React.useState<TransactionType>(
     "EXPENSE"
   );
   const [isReportsModalOpen, setIsReportsModalOpen] = React.useState(false);
@@ -272,7 +283,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   }, [refreshData]);
 
   const openCreateTransactionModal = React.useCallback(
-    (type: "INCOME" | "EXPENSE" = "EXPENSE") => {
+    (type: TransactionType = "EXPENSE") => {
       setEditingTransaction(null);
       setDefaultTransactionType(type);
       setIsTransactionModalOpen(true);
@@ -297,6 +308,37 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         method: "POST",
         body: JSON.stringify(input),
       });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const createTransfer = React.useCallback(
+    async (
+      input: CreateTransferPayload
+    ): Promise<MutationResult<TransferMutationResponse>> => {
+      const res = await apiRequest<TransferMutationResponse>("/api/v1/transfers", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const createCodSettlement = React.useCallback(
+    async (
+      input: CreateCodSettlementPayload
+    ): Promise<MutationResult<CodSettlementMutationResponse>> => {
+      const res = await apiRequest<CodSettlementMutationResponse>(
+        "/api/v1/transfers/cod-settlement",
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        }
+      );
       if (res.ok) await refreshData();
       return res;
     },
@@ -428,6 +470,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       openReportsModal: () => setIsReportsModalOpen(true),
       closeReportsModal: () => setIsReportsModalOpen(false),
       createTransaction,
+      createTransfer,
+      createCodSettlement,
       updateTransaction,
       deleteTransaction,
       createWallet,
@@ -456,6 +500,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       defaultTransactionType,
       isReportsModalOpen,
       createTransaction,
+      createTransfer,
+      createCodSettlement,
       updateTransaction,
       deleteTransaction,
       createWallet,
