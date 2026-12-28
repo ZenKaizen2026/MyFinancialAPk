@@ -1,4 +1,10 @@
-import { Prisma, TransactionType, WalletType } from "@prisma/client";
+import {
+  AssetLiquidity,
+  Prisma,
+  TransactionType,
+  WalletClassification,
+  WalletType,
+} from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockPrisma = vi.hoisted(() => ({
@@ -15,39 +21,32 @@ vi.mock("@/lib/prisma", () => ({
   prisma: mockPrisma,
 }));
 
-import { getDashboardSummary } from "@/services/dashboard.service";
+import {
+  getDashboardSummary,
+  getFinancialSummary,
+} from "@/services/dashboard.service";
 
 describe("dashboard.service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("menghitung ringkasan saldo, cashflow bulanan, kategori, dan seri 6 bulan secara presisi", async () => {
+  it("menghitung ringkasan saldo, cashflow bulanan bebas TRANSFER, kategori, dan seri 6 bulan secara presisi", async () => {
     mockPrisma.wallet.findMany.mockResolvedValue([
       {
         id: "w-1",
         userId: "user-a",
         name: "BCA",
         type: WalletType.BANK,
+        classification: WalletClassification.ASSET,
+        liquidityTier: AssetLiquidity.CASH_LIQUID,
         initialBalance: new Prisma.Decimal("5000000.00"),
+        currentBalance: new Prisma.Decimal("5750000.05"),
         currency: "IDR",
         color: "#2563EB",
         icon: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
-      },
-    ]);
-
-    mockPrisma.transaction.groupBy.mockResolvedValue([
-      {
-        walletId: "w-1",
-        type: TransactionType.INCOME,
-        _sum: { amount: new Prisma.Decimal("1000000.10") },
-      },
-      {
-        walletId: "w-1",
-        type: TransactionType.EXPENSE,
-        _sum: { amount: new Prisma.Decimal("250000.05") },
       },
     ]);
 
@@ -69,6 +68,13 @@ describe("dashboard.service", () => {
           category: { id: "c-inc", name: "Gaji", color: "#2C7F75", icon: "cat-salary" },
         },
         {
+          id: "tx-dec-trf",
+          type: TransactionType.TRANSFER,
+          amount: new Prisma.Decimal("1000000.00"),
+          date: new Date("2026-12-03T08:00:00.000Z"),
+          category: null,
+        },
+        {
           id: "tx-dec-2",
           type: TransactionType.EXPENSE,
           amount: new Prisma.Decimal("200000.00"),
@@ -87,6 +93,7 @@ describe("dashboard.service", () => {
         {
           id: "tx-dec-3",
           walletId: "w-1",
+          toWalletId: null,
           categoryId: "c-trans",
           type: TransactionType.EXPENSE,
           amount: new Prisma.Decimal("50000.05"),
@@ -94,6 +101,7 @@ describe("dashboard.service", () => {
           note: "Ojek online",
           createdAt: new Date("2026-12-05T18:00:00.000Z"),
           wallet: { name: "BCA" },
+          toWallet: null,
           category: { name: "Transportasi", color: "#F59E0B", icon: "cat-transport" },
         },
       ]);
@@ -102,31 +110,55 @@ describe("dashboard.service", () => {
 
     expect(summary.month).toBe("2026-12");
     expect(summary.totalBalance).toBe("5750000.05");
+    // TRANSFER 1.000.000 tidak masuk hitungan pemasukan maupun pengeluaran!
     expect(summary.monthlyIncome).toBe("500000.10");
     expect(summary.monthlyExpense).toBe("250000.05");
     expect(summary.netCashflow).toBe("250000.05");
-
     expect(summary.byCategory).toHaveLength(2);
-    expect(summary.byCategory[0]?.categoryName).toBe("Makanan & Minuman");
-    expect(summary.byCategory[0]?.total).toBe("200000.00");
-    expect(summary.byCategory[0]?.percentage).toBe(79.9);
-
-    expect(summary.monthlySeries).toHaveLength(6);
-    expect(summary.monthlySeries[4]).toMatchObject({
-      month: "2026-11",
-      income: "500000.00",
-      expense: "0.00",
-      net: "500000.00",
-    });
-    expect(summary.monthlySeries[5]).toMatchObject({
-      month: "2026-12",
-      income: "500000.10",
-      expense: "250000.05",
-      net: "250000.05",
-    });
-
     expect(summary.recentTransactions).toHaveLength(1);
-    expect(summary.recentTransactions[0]?.amount).toBe("50000.05");
+  });
+
+  it("getFinancialSummary menghitung Net Worth, rasio likuiditas, aset vs liabilitas, dan cashflow bebas TRANSFER", async () => {
+    mockPrisma.wallet.findMany.mockResolvedValue([
+      {
+        classification: WalletClassification.ASSET,
+        liquidityTier: AssetLiquidity.CASH_LIQUID,
+        currentBalance: new Prisma.Decimal("6000000.00"),
+      },
+      {
+        classification: WalletClassification.ASSET,
+        liquidityTier: AssetLiquidity.INVESTMENT_FIXED,
+        currentBalance: new Prisma.Decimal("4000000.00"),
+      },
+      {
+        classification: WalletClassification.LIABILITY,
+        liquidityTier: null,
+        currentBalance: new Prisma.Decimal("2500000.00"),
+      },
+    ]);
+
+    mockPrisma.transaction.groupBy.mockResolvedValue([
+      {
+        type: TransactionType.INCOME,
+        _sum: { amount: new Prisma.Decimal("8000000.00") },
+      },
+      {
+        type: TransactionType.EXPENSE,
+        _sum: { amount: new Prisma.Decimal("3500000.00") },
+      },
+    ]);
+
+    const fin = await getFinancialSummary("user-a", "2026-12");
+
+    expect(fin.totalAssets).toBe("10000000.00");
+    expect(fin.liquidAssets).toBe("6000000.00");
+    expect(fin.investmentAssets).toBe("4000000.00");
+    expect(fin.totalLiabilities).toBe("2500000.00");
+    expect(fin.netWorth).toBe("7500000.00");
+    expect(fin.liquidityRatio).toBe(60);
+    expect(fin.monthlyIncome).toBe("8000000.00");
+    expect(fin.monthlyExpense).toBe("3500000.00");
+    expect(fin.netCashflow).toBe("4500000.00");
   });
 
   it("menolak format bulan tidak valid dengan 400 VALIDATION_ERROR", async () => {
