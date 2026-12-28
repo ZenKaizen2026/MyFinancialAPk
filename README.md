@@ -122,3 +122,5 @@ Seluruh endpoint privat memerlukan Cookie sesi Better Auth atau header `Authoriz
 ## Dokumentasi Proyek
 
 - [Product Requirements Document (`docs/PRD.md`)](docs/PRD.md)
+- [Panduan Kontribusi (`CONTRIBUTING.md`)](CONTRIBUTING.md)
+- [Catatan Rilis (`CHANGELOG.md`)](CHANGELOG.md)
