@@ -3,6 +3,7 @@
 import { CashFlowComposedChart } from "@/components/dashboard/cashflow-composed-chart";
 import { CategoryDonutChart } from "@/components/dashboard/category-donut-chart";
 import { KpiCards } from "@/components/dashboard/kpi-cards";
+import { NetWorthCards } from "@/components/dashboard/net-worth-cards";
 import { RecentTransactionsCard } from "@/components/dashboard/recent-transactions-card";
 import { WalletListCard } from "@/components/dashboard/wallet-list-card";
 import { PageHeader } from "@/components/layout/page-header";
@@ -15,7 +16,13 @@ import { decimalStringToCents } from "@/lib/money";
  * Row 2: 3 kolom seimbang (Ringkasan Dompet, Distribusi Kategori, Transaksi Terbaru).
  */
 export default function DashboardPage() {
-  const { summary, monthlySeries, wallets, openCreateTransactionModal } = useFinance();
+  const {
+    summary,
+    financialSummary,
+    monthlySeries,
+    wallets,
+    openCreateTransactionModal,
+  } = useFinance();
 
   const isHealthy = decimalStringToCents(summary.netCashFlow) >= 0n;
 
@@ -42,6 +49,9 @@ export default function DashboardPage() {
           />
         </div>
       </section>
+
+      {/* Row 1.5: Ringkasan Kekayaan Bersih & Klasifikasi Aset */}
+      <NetWorthCards financialSummary={financialSummary} />
 
       {/* Row 2: 3 Kolom Seimbang */}
       <section
