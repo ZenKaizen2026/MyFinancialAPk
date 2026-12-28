@@ -87,6 +87,19 @@ export interface DashboardSummary {
   recentTransactions: Transaction[];
 }
 
+export interface FinancialSummary {
+  month: string;
+  totalAssets: DecimalString;
+  liquidAssets: DecimalString;
+  investmentAssets: DecimalString;
+  totalLiabilities: DecimalString;
+  netWorth: DecimalString;
+  liquidityRatio: number;
+  monthlyIncome: DecimalString;
+  monthlyExpense: DecimalString;
+  netCashflow: DecimalString;
+}
+
 export interface MonthlyCashFlowItem {
   monthKey: string;
   label: string;
