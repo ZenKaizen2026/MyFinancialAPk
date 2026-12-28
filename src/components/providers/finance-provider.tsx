@@ -8,16 +8,19 @@ import type {
   CodSettlementMutationResponse,
   CreateCategoryInput,
   CreateCodSettlementPayload,
+  CreateSavingGoalPayload,
   CreateTransactionInput,
   CreateTransferPayload,
   CreateWalletInput,
   DashboardSummary,
   FinancialSummary,
   MonthlyCashFlowItem,
+  SavingGoal,
   Transaction,
   TransactionType,
   TransferMutationResponse,
   UpdateCategoryInput,
+  UpdateSavingGoalPayload,
   UpdateTransactionInput,
   UpdateWalletInput,
   User,
@@ -145,6 +148,7 @@ interface FinanceContextValue {
   selectedMonth: string;
   setSelectedMonth: (month: string) => void;
   wallets: Wallet[];
+  savingGoals: SavingGoal[];
   categories: Category[];
   transactions: Transaction[];
   summary: DashboardSummary;
@@ -194,6 +198,15 @@ interface FinanceContextValue {
     input: UpdateCategoryInput
   ) => Promise<MutationResult<Category>>;
   deleteCategory: (id: string) => Promise<MutationResult<void>>;
+
+  createSavingGoal: (
+    input: CreateSavingGoalPayload
+  ) => Promise<MutationResult<SavingGoal>>;
+  updateSavingGoal: (
+    id: string,
+    input: UpdateSavingGoalPayload
+  ) => Promise<MutationResult<SavingGoal>>;
+  deleteSavingGoal: (id: string) => Promise<MutationResult<void>>;
 }
 
 const FinanceContext = React.createContext<FinanceContextValue | null>(null);
@@ -204,6 +217,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     getCurrentMonthKey()
   );
   const [wallets, setWallets] = React.useState<Wallet[]>([]);
+  const [savingGoals, setSavingGoals] = React.useState<SavingGoal[]>([]);
   const [categories, setCategories] = React.useState<Category[]>([]);
   const [transactions, setTransactions] = React.useState<Transaction[]>([]);
   const [summary, setSummary] = React.useState<DashboardSummary>(() =>
@@ -240,34 +254,41 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
     setError(null);
 
-    const [walletsRes, categoriesRes, txRes, summaryRes, financialRes] =
-      await Promise.all([
-        apiRequest<Wallet[]>("/api/v1/wallets"),
-        apiRequest<Category[]>("/api/v1/categories"),
-        apiRequest<Transaction[]>("/api/v1/transactions?limit=100"),
-        apiRequest<BackendDashboardSummary>(
-          `/api/v1/dashboard/summary?month=${encodeURIComponent(selectedMonth)}`
-        ),
-        apiRequest<FinancialSummary>(
-          `/api/v1/dashboard/financial-summary?month=${encodeURIComponent(selectedMonth)}`
-        ),
-      ]);
+    const [
+      walletsRes,
+      categoriesRes,
+      txRes,
+      summaryRes,
+      financialRes,
+      goalsRes,
+    ] = await Promise.all([
+      apiRequest<Wallet[]>("/api/v1/wallets"),
+      apiRequest<Category[]>("/api/v1/categories"),
+      apiRequest<Transaction[]>("/api/v1/transactions?limit=100"),
+      apiRequest<BackendDashboardSummary>(
+        `/api/v1/dashboard/summary?month=${encodeURIComponent(selectedMonth)}`
+      ),
+      apiRequest<FinancialSummary>(
+        `/api/v1/dashboard/financial-summary?month=${encodeURIComponent(selectedMonth)}`
+      ),
+      apiRequest<SavingGoal[]>("/api/v1/saving-goals"),
+    ]);
 
     if (!walletsRes.ok) {
       setError(walletsRes.message);
-      if (financialRes.ok && financialRes.data) {
-      setFinancialSummary(financialRes.data);
-    } else {
-      setFinancialSummary(createEmptyFinancialSummary(selectedMonth));
-    }
-
-    setIsLoading(false);
+      setIsLoading(false);
       return;
     }
 
     setWallets(walletsRes.data ?? []);
     if (categoriesRes.ok) setCategories(categoriesRes.data ?? []);
     if (txRes.ok) setTransactions(txRes.data ?? []);
+    if (goalsRes.ok) setSavingGoals(goalsRes.data ?? []);
+    if (financialRes.ok && financialRes.data) {
+      setFinancialSummary(financialRes.data);
+    } else {
+      setFinancialSummary(createEmptyFinancialSummary(selectedMonth));
+    }
 
     if (summaryRes.ok && summaryRes.data) {
       const s = summaryRes.data;
@@ -483,6 +504,46 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [refreshData]
   );
 
+  const createSavingGoal = React.useCallback(
+    async (
+      input: CreateSavingGoalPayload
+    ): Promise<MutationResult<SavingGoal>> => {
+      const res = await apiRequest<SavingGoal>("/api/v1/saving-goals", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const updateSavingGoal = React.useCallback(
+    async (
+      id: string,
+      input: UpdateSavingGoalPayload
+    ): Promise<MutationResult<SavingGoal>> => {
+      const res = await apiRequest<SavingGoal>(`/api/v1/saving-goals/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
+  const deleteSavingGoal = React.useCallback(
+    async (id: string): Promise<MutationResult<void>> => {
+      const res = await apiRequest<void>(`/api/v1/saving-goals/${id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) await refreshData();
+      return res;
+    },
+    [refreshData]
+  );
+
   const value = React.useMemo<FinanceContextValue>(
     () => ({
       user,
@@ -492,6 +553,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       selectedMonth,
       setSelectedMonth,
       wallets,
+      savingGoals,
       categories,
       transactions,
       summary,
@@ -517,6 +579,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       createCategory,
       updateCategory,
       deleteCategory,
+      createSavingGoal,
+      updateSavingGoal,
+      deleteSavingGoal,
     }),
     [
       user,
@@ -525,6 +590,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       refreshData,
       selectedMonth,
       wallets,
+      savingGoals,
       categories,
       transactions,
       summary,
@@ -548,6 +614,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       createCategory,
       updateCategory,
       deleteCategory,
+      createSavingGoal,
+      updateSavingGoal,
+      deleteSavingGoal,
     ]
   );
 

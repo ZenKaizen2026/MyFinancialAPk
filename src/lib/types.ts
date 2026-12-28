@@ -29,12 +29,47 @@ export interface Wallet {
   id: string;
   name: string;
   type: WalletType;
+  classification?: "ASSET" | "LIABILITY";
+  liquidityTier?: "CASH_LIQUID" | "INVESTMENT_FIXED" | null;
   initialBalance: DecimalString;
   currentBalance: DecimalString;
   currency: string;
   color: string | null;
   icon: MyFinancialIconName | string | null;
   createdAt: string;
+}
+
+export interface SavingGoal {
+  id: string;
+  walletId: string;
+  walletName: string;
+  name: string;
+  currentAmount: DecimalString;
+  targetAmount: DecimalString;
+  progressPercentage: number;
+  deadline: string | null;
+  icon: string | null;
+  color: string | null;
+  createdAt: string;
+}
+
+export interface CreateSavingGoalPayload {
+  name: string;
+  targetAmount: DecimalString;
+  deadline?: string | null;
+  walletId?: string;
+  newWallet?: {
+    name: string;
+    type?: Exclude<WalletType, "CREDIT_DEBT">;
+    currency?: string;
+    icon?: string | null;
+  };
+}
+
+export interface UpdateSavingGoalPayload {
+  name?: string;
+  targetAmount?: DecimalString;
+  deadline?: string | null;
 }
 
 export interface Category {
