@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { decimalStringToCents } from "@/lib/money";
-import { transactionTypeSchema } from "@/lib/validations/category.schema";
+
+export const fullTransactionTypeSchema = z.enum(["INCOME", "EXPENSE", "TRANSFER"]);
 
 const POSITIVE_DECIMAL_REGEX = /^\d+(?:\.\d{1,2})?$/;
 const ISO_DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -28,26 +29,77 @@ const dateInputSchema = z
     message: "Format tanggal tidak valid.",
   });
 
-export const createTransactionSchema = z.object({
-  walletId: z.string().trim().min(1, "Dompet wajib dipilih."),
-  categoryId: z.string().trim().min(1, "Kategori wajib dipilih."),
-  type: transactionTypeSchema,
-  amount: positiveDecimalStringSchema,
-  date: dateInputSchema,
-  note: z.string().trim().max(255, "Catatan maksimal 255 karakter.").nullable().optional(),
-});
+export const createTransactionSchema = z
+  .object({
+    walletId: z.string().trim().min(1, "Dompet wajib dipilih."),
+    toWalletId: z.string().trim().min(1, "Dompet tujuan tidak valid.").nullable().optional(),
+    categoryId: z.string().trim().min(1, "Kategori tidak valid.").nullable().optional(),
+    type: fullTransactionTypeSchema,
+    amount: positiveDecimalStringSchema,
+    date: dateInputSchema,
+    note: z.string().trim().max(255, "Catatan maksimal 255 karakter.").nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === "TRANSFER") {
+      if (!data.toWalletId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["toWalletId"],
+          message: "Dompet tujuan wajib dipilih untuk transaksi transfer.",
+        });
+      } else if (data.toWalletId === data.walletId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["toWalletId"],
+          message: "Dompet tujuan harus berbeda dengan dompet asal.",
+        });
+      }
+      if (data.categoryId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["categoryId"],
+          message: "Transaksi transfer tidak menggunakan kategori.",
+        });
+      }
+    } else {
+      if (!data.categoryId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["categoryId"],
+          message: "Kategori wajib dipilih.",
+        });
+      }
+      if (data.toWalletId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["toWalletId"],
+          message: "Dompet tujuan hanya berlaku untuk transaksi transfer.",
+        });
+      }
+    }
+  });
 
 export const updateTransactionSchema = z
   .object({
     walletId: z.string().trim().min(1, "Dompet tidak valid.").optional(),
-    categoryId: z.string().trim().min(1, "Kategori tidak valid.").optional(),
-    type: transactionTypeSchema.optional(),
+    toWalletId: z.string().trim().min(1, "Dompet tujuan tidak valid.").nullable().optional(),
+    categoryId: z.string().trim().min(1, "Kategori tidak valid.").nullable().optional(),
+    type: fullTransactionTypeSchema.optional(),
     amount: positiveDecimalStringSchema.optional(),
     date: dateInputSchema.optional(),
     note: z.string().trim().max(255, "Catatan maksimal 255 karakter.").nullable().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Minimal satu field harus diisi untuk memperbarui transaksi.",
+  })
+  .superRefine((data, ctx) => {
+    if (data.walletId && data.toWalletId && data.walletId === data.toWalletId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["toWalletId"],
+        message: "Dompet tujuan harus berbeda dengan dompet asal.",
+      });
+    }
   });
 
 const filterDateSchema = z
@@ -64,7 +116,7 @@ export const transactionFilterSchema = z.object({
   endDate: filterDateSchema.optional(),
   walletId: z.string().trim().min(1).optional(),
   categoryId: z.string().trim().min(1).optional(),
-  type: transactionTypeSchema.optional(),
+  type: fullTransactionTypeSchema.optional(),
   search: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -76,6 +128,7 @@ export const dashboardMonthSchema = z
   .regex(MONTH_REGEX, "Format bulan harus YYYY-MM (contoh: 2026-12).")
   .optional();
 
+export type FullTransactionTypeValue = z.infer<typeof fullTransactionTypeSchema>;
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
 export type TransactionFilterInput = z.infer<typeof transactionFilterSchema>;
