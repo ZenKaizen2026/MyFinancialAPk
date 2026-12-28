@@ -150,17 +150,18 @@ model Category {
 }
 
 model Transaction {
-  id         String          @id @default(cuid())
-  userId     String
-  walletId   String
-  toWalletId String?
-  categoryId String?
-  type       TransactionType
-  amount     Decimal         @db.Decimal(18, 2)
-  date       DateTime
-  note       String?
-  createdAt  DateTime        @default(now())
-  updatedAt  DateTime        @updatedAt
+  id              String          @id @default(cuid())
+  userId          String
+  walletId        String
+  toWalletId      String?
+  categoryId      String?
+  transferGroupId String?
+  type            TransactionType
+  amount          Decimal         @db.Decimal(18, 2)
+  date            DateTime
+  note            String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
   user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   wallet     Wallet          @relation("PrimaryWallet", fields: [walletId], references: [id], onDelete: Restrict)
@@ -171,6 +172,7 @@ model Transaction {
   @@index([userId, type, date(sort: Desc)])
   @@index([userId, walletId])
   @@index([userId, toWalletId])
+  @@index([userId, transferGroupId])
   @@index([userId, categoryId])
   @@map("transactions")
 }
