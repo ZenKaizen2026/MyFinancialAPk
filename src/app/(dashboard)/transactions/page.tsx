@@ -19,12 +19,13 @@ import {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type TypeFilter = "ALL" | "INCOME" | "EXPENSE";
+type TypeFilter = "ALL" | "INCOME" | "EXPENSE" | "TRANSFER";
 
 const TYPE_TABS = [
   { value: "ALL", label: "Semua" },
   { value: "INCOME", label: "Pemasukan" },
   { value: "EXPENSE", label: "Pengeluaran" },
+  { value: "TRANSFER", label: "Transfer" },
 ] as const;
 
 const PAGE_SIZE = 8;
@@ -75,13 +76,20 @@ export default function TransactionsPage() {
     return [...transactions]
       .filter((tx) => {
         if (typeFilter !== "ALL" && tx.type !== typeFilter) return false;
-        if (walletFilter && tx.walletId !== walletFilter) return false;
+        if (
+          walletFilter &&
+          tx.walletId !== walletFilter &&
+          tx.toWalletId !== walletFilter
+        ) {
+          return false;
+        }
         if (categoryFilter && tx.categoryId !== categoryFilter) return false;
         const txDay = tx.date.slice(0, 10);
         if (startDate && txDay < startDate) return false;
         if (endDate && txDay > endDate) return false;
         if (q) {
-          const hay = `${tx.note ?? ""} ${tx.categoryName} ${tx.walletName}`.toLowerCase();
+          const hay =
+            `${tx.note ?? ""} ${tx.categoryName} ${tx.walletName} ${tx.toWalletName ?? ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -134,7 +142,7 @@ export default function TransactionsPage() {
             onValueChange={setTypeFilter}
             options={TYPE_TABS}
             aria-label="Filter tipe transaksi"
-            className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex"
+            className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex"
           />
 
           <div className="w-full sm:w-44">
@@ -232,7 +240,14 @@ export default function TransactionsPage() {
                 <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                   {paginated.map((tx) => {
                     const isIncome = tx.type === "INCOME";
+                    const isTransfer = tx.type === "TRANSFER";
                     const wallet = wallets.find((w) => w.id === tx.walletId);
+                    const transferDirection =
+                      isTransfer && walletFilter
+                        ? tx.toWalletId === walletFilter
+                          ? "+"
+                          : "-"
+                        : "⇄";
                     return (
                       <tr
                         key={tx.id}
@@ -246,18 +261,24 @@ export default function TransactionsPage() {
                             <span
                               className={cn(
                                 "flex size-8 items-center justify-center rounded-[var(--radius-tile)]",
-                                isIncome
-                                  ? "bg-[var(--income-bg)] text-[var(--income)]"
-                                  : "bg-[var(--surface-subtle)] text-[var(--foreground-secondary)]"
+                                isTransfer
+                                  ? "bg-sky-500/12 text-sky-700 dark:text-sky-300"
+                                  : isIncome
+                                    ? "bg-[var(--income-bg)] text-[var(--income)]"
+                                    : "bg-[var(--surface-subtle)] text-[var(--foreground-secondary)]"
                               )}
                             >
                               <MyFinancialIcon
-                                name={resolveCategoryIcon(tx.categoryName)}
+                                name={
+                                  isTransfer
+                                    ? "act-transfer"
+                                    : resolveCategoryIcon(tx.categoryName)
+                                }
                                 size={16}
                               />
                             </span>
                             <span className="font-medium text-[var(--foreground)]">
-                              {tx.categoryName}
+                              {isTransfer ? "Transfer" : tx.categoryName}
                             </span>
                           </div>
                         </td>
@@ -271,16 +292,24 @@ export default function TransactionsPage() {
                               size={16}
                               className="text-[var(--primary)]"
                             />
-                            {tx.walletName}
+                            {isTransfer && tx.toWalletName
+                              ? `${tx.walletName} → ${tx.toWalletName}`
+                              : tx.walletName}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-xs sm:text-sm text-[var(--muted-foreground)] max-w-[260px] truncate">
                           {tx.note ?? "—"}
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                          <Badge variant={isIncome ? "income" : "expense"}>
-                            {isIncome ? "+" : "-"} {formatIDR(tx.amount)}
-                          </Badge>
+                          {isTransfer ? (
+                            <span className="inline-flex items-center rounded-full bg-sky-500/12 border border-sky-500/20 px-2.5 py-0.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                              {transferDirection} {formatIDR(tx.amount)}
+                            </span>
+                          ) : (
+                            <Badge variant={isIncome ? "income" : "expense"}>
+                              {isIncome ? "+" : "-"} {formatIDR(tx.amount)}
+                            </Badge>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
@@ -314,6 +343,13 @@ export default function TransactionsPage() {
             <div className="md:hidden space-y-2.5">
               {paginated.map((tx) => {
                 const isIncome = tx.type === "INCOME";
+                const isTransfer = tx.type === "TRANSFER";
+                const transferDirection =
+                  isTransfer && walletFilter
+                    ? tx.toWalletId === walletFilter
+                      ? "+"
+                      : "-"
+                    : "⇄";
                 return (
                   <div
                     key={tx.id}
@@ -324,32 +360,46 @@ export default function TransactionsPage() {
                         <span
                           className={cn(
                             "flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-tile)]",
-                            isIncome
-                              ? "bg-[var(--income-bg)] text-[var(--income)]"
-                              : "bg-[var(--surface-card)] text-[var(--foreground-secondary)]"
+                            isTransfer
+                              ? "bg-sky-500/12 text-sky-700 dark:text-sky-300"
+                              : isIncome
+                                ? "bg-[var(--income-bg)] text-[var(--income)]"
+                                : "bg-[var(--surface-card)] text-[var(--foreground-secondary)]"
                           )}
                         >
                           <MyFinancialIcon
-                            name={resolveCategoryIcon(tx.categoryName)}
+                            name={
+                              isTransfer
+                                ? "act-transfer"
+                                : resolveCategoryIcon(tx.categoryName)
+                            }
                             size={16}
                           />
                         </span>
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-[var(--foreground)] truncate">
-                            {tx.note ?? tx.categoryName}
+                            {tx.note ?? (isTransfer ? "Transfer" : tx.categoryName)}
                           </p>
                           <p className="text-xs text-[var(--muted-foreground)] truncate">
-                            {tx.categoryName} • {tx.walletName}
+                            {isTransfer && tx.toWalletName
+                              ? `${tx.walletName} → ${tx.toWalletName}`
+                              : `${tx.categoryName} • ${tx.walletName}`}
                           </p>
                         </div>
                       </div>
                       <span
                         className={cn(
                           "text-sm font-semibold tabular-nums shrink-0",
-                          isIncome ? "text-[var(--income)]" : "text-[var(--expense)]"
+                          isTransfer
+                            ? "text-sky-700 dark:text-sky-300"
+                            : isIncome
+                              ? "text-[var(--income)]"
+                              : "text-[var(--expense)]"
                         )}
                       >
-                        {isIncome ? "+" : "-"} {formatIDR(tx.amount)}
+                        {isTransfer
+                          ? `${transferDirection} ${formatIDR(tx.amount)}`
+                          : `${isIncome ? "+" : "-"} ${formatIDR(tx.amount)}`}
                       </span>
                     </div>
 
