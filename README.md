@@ -124,3 +124,12 @@ Seluruh endpoint privat memerlukan Cookie sesi Better Auth atau header `Authoriz
 - [Product Requirements Document (`docs/PRD.md`)](docs/PRD.md)
 - [Panduan Kontribusi (`CONTRIBUTING.md`)](CONTRIBUTING.md)
 - [Catatan Rilis (`CHANGELOG.md`)](CHANGELOG.md)
+- [Lisensi & Hak Cipta (`LICENSE`)](LICENSE)
+
+---
+
+## Lisensi
+
+Copyright © 2026 **ZenKaizen2026** — **All Rights Reserved** (Hak Cipta Penuh).
+
+Repositori ini ditampilkan untuk keperluan pembelajaran, peninjauan teknis, dan portofolio. Dilarang menyalin, memodifikasi, mendistribusikan, atau menggunakan kode sumber untuk tujuan komersial maupun non-komersial tanpa izin tertulis dari pemilik hak cipta. Lihat [LICENSE](LICENSE) untuk detail lengkap.
