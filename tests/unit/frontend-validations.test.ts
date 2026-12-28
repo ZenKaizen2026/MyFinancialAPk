@@ -58,6 +58,24 @@ describe("Frontend Zod Validations", () => {
     ).toBe(false);
 
     expect(
+      walletFormSchema.safeParse({
+        name: "ShopeePay Utama",
+        type: "EWALLET",
+        initialBalance: "250000.00",
+        icon: "wallet-shopeepay",
+      }).success
+    ).toBe(true);
+
+    expect(
+      walletFormSchema.safeParse({
+        name: "GoPay Harian",
+        type: "EWALLET",
+        initialBalance: "100000.00",
+        icon: "wallet-gopay",
+      }).success
+    ).toBe(true);
+
+    expect(
       categoryFormSchema.safeParse({
         name: "Kopi & Nongkrong",
         type: "EXPENSE",
@@ -131,6 +149,8 @@ describe("Mock Data & DashboardSummary Computation", () => {
   it("memetakan ikon kustom dompet dan kategori dengan aman", () => {
     expect(resolveWalletIcon("BANK")).toBe("wallet-bank");
     expect(resolveWalletIcon("EWALLET")).toBe("wallet-ewallet");
+    expect(resolveWalletIcon("EWALLET", "wallet-shopeepay")).toBe("wallet-shopeepay");
+    expect(resolveWalletIcon("EWALLET", "wallet-gopay")).toBe("wallet-gopay");
     expect(resolveWalletIcon("CASH")).toBe("nav-wallets");
     expect(resolveCategoryIcon("Makanan & Minuman")).toBe("cat-food");
     expect(resolveCategoryIcon("Gaji Bulanan")).toBe("cat-salary");
