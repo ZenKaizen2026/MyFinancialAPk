@@ -52,6 +52,8 @@ export interface TransactionListResult {
     limit: number;
     total: number;
     totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
   };
 }
 
@@ -222,6 +224,8 @@ export async function listTransactions(
   const limit = filters.limit ?? 20;
   const fromValue = filters.from ?? filters.startDate;
   const toValue = filters.to ?? filters.endDate;
+  const sortBy = filters.sortBy ?? "date";
+  const sortOrder = filters.sortOrder ?? "desc";
 
   const dateFilter: Prisma.DateTimeFilter = {};
   if (fromValue) {
@@ -231,16 +235,52 @@ export async function listTransactions(
     dateFilter.lte = parseEndDate(toValue);
   }
 
+  const amountFilter: Prisma.DecimalFilter = {};
+  if (filters.minAmount !== undefined) {
+    amountFilter.gte = new Prisma.Decimal(normalizeDecimal(filters.minAmount));
+  }
+  if (filters.maxAmount !== undefined) {
+    amountFilter.lte = new Prisma.Decimal(normalizeDecimal(filters.maxAmount));
+  }
+
+  const effectiveWalletIds = Array.from(
+    new Set([
+      ...(filters.walletId ? [filters.walletId] : []),
+      ...(filters.walletIds ?? []),
+    ]),
+  );
+
+  const effectiveCategoryIds = Array.from(
+    new Set([
+      ...(filters.categoryId ? [filters.categoryId] : []),
+      ...(filters.categoryIds ?? []),
+    ]),
+  );
+
   const where: Prisma.TransactionWhereInput = {
     userId,
     ...(filters.type ? { type: filters.type } : {}),
-    ...(filters.walletId
+    ...(effectiveWalletIds.length === 1
       ? {
-          OR: [{ walletId: filters.walletId }, { toWalletId: filters.walletId }],
+          OR: [{ walletId: effectiveWalletIds[0] }, { toWalletId: effectiveWalletIds[0] }],
         }
-      : {}),
-    ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+      : effectiveWalletIds.length > 1
+        ? {
+            OR: [
+              { walletId: { in: effectiveWalletIds } },
+              { toWalletId: { in: effectiveWalletIds } },
+            ],
+          }
+        : {}),
+    ...(effectiveCategoryIds.length === 1
+      ? { categoryId: effectiveCategoryIds[0] }
+      : effectiveCategoryIds.length > 1
+        ? { categoryId: { in: effectiveCategoryIds } }
+        : {}),
     ...(fromValue || toValue ? { date: dateFilter } : {}),
+    ...(filters.minAmount !== undefined || filters.maxAmount !== undefined
+      ? { amount: amountFilter }
+      : {}),
     ...(filters.search
       ? {
           note: {
@@ -251,6 +291,13 @@ export async function listTransactions(
       : {}),
   };
 
+  const orderBy: Prisma.TransactionOrderByWithRelationInput[] =
+    sortBy === "amount"
+      ? [{ amount: sortOrder }, { date: "desc" }, { createdAt: "desc" }]
+      : sortBy === "createdAt"
+        ? [{ createdAt: sortOrder }]
+        : [{ date: sortOrder }, { createdAt: sortOrder }];
+
   const [transactions, total] = await Promise.all([
     prisma.transaction.findMany({
       where,
@@ -259,12 +306,14 @@ export async function listTransactions(
         toWallet: { select: { name: true } },
         category: { select: { name: true, color: true, icon: true } },
       },
-      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      orderBy,
       skip: (page - 1) * limit,
       take: limit,
     }),
     prisma.transaction.count({ where }),
   ]);
+
+  const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
 
   return {
     data: transactions.map(toTransactionDTO),
@@ -272,7 +321,9 @@ export async function listTransactions(
       page,
       limit,
       total,
-      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1 && totalPages > 0,
     },
   };
 }
