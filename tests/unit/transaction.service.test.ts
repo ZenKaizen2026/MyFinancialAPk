@@ -370,6 +370,53 @@ describe("transaction.service (Atomic & Lightweight Double-Entry)", () => {
       limit: 10,
       total: 25,
       totalPages: 3,
+      hasNextPage: true,
+      hasPrevPage: true,
     });
+  });
+
+  it("menerapkan filter lanjutan multi-dompet, multi-kategori, rentang nominal, dan sort pada listTransactions", async () => {
+    mockPrisma.transaction.findMany.mockResolvedValue([]);
+    mockPrisma.transaction.count.mockResolvedValue(4);
+
+    const res = await listTransactions("user-a", {
+      walletIds: ["w-bank", "w-ewallet"],
+      categoryIds: ["c-food", "c-transport"],
+      minAmount: "50000.00",
+      maxAmount: "200000.00",
+      sortBy: "amount",
+      sortOrder: "asc",
+      page: 1,
+      limit: 10,
+    });
+
+    expect(res.meta).toEqual({
+      page: 1,
+      limit: 10,
+      total: 4,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPrevPage: false,
+    });
+
+    expect(mockPrisma.transaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: "user-a",
+          OR: [
+            { walletId: { in: ["w-bank", "w-ewallet"] } },
+            { toWalletId: { in: ["w-bank", "w-ewallet"] } },
+          ],
+          categoryId: { in: ["c-food", "c-transport"] },
+          amount: {
+            gte: new Prisma.Decimal("50000.00"),
+            lte: new Prisma.Decimal("200000.00"),
+          },
+        }),
+        orderBy: [{ amount: "asc" }, { date: "desc" }, { createdAt: "desc" }],
+        skip: 0,
+        take: 10,
+      }),
+    );
   });
 });
