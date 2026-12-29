@@ -9,6 +9,7 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 ## [Unreleased]
 
 ### Added
+- Filter transaksi lanjutan server-side pada `GET /api/v1/transactions` (`walletIds`, `categoryIds`, `minAmount`/`maxAmount`, `sortBy`/`sortOrder`, validasi rentang tanggal, serta metadata paginasi `hasNextPage`/`hasPrevPage`).
 - File `LICENSE` dengan hak cipta penuh (**All Rights Reserved**) serta bagian lisensi pada `README.md`.
 - Fondasi dokumentasi alur kerja repositori (`CONTRIBUTING.md`, `CHANGELOG.md`) serta template Issue dan Pull Request di `.github/`.
 
