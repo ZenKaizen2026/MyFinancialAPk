@@ -16,12 +16,25 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const rawParams: Record<string, string> = {};
-    searchParams.forEach((value, key) => {
-      if (value.trim() !== "") {
-        rawParams[key] = value;
+    const rawParams: Record<string, string | string[]> = {};
+    const multiValueKeys = new Set(["walletIds", "categoryIds"]);
+
+    for (const key of new Set(searchParams.keys())) {
+      if (multiValueKeys.has(key)) {
+        const values = searchParams
+          .getAll(key)
+          .map((value) => value.trim())
+          .filter((value) => value !== "");
+        if (values.length > 0) {
+          rawParams[key] = values;
+        }
+      } else {
+        const value = searchParams.get(key);
+        if (value !== null && value.trim() !== "") {
+          rawParams[key] = value;
+        }
       }
-    });
+    }
 
     const filters = transactionFilterSchema.parse(rawParams);
     const result = await listTransactions(session.userId, filters);
