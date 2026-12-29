@@ -119,10 +119,49 @@ describe("Zod validation schemas", () => {
       });
       expect(filter.page).toBe(2);
       expect(filter.limit).toBe(10);
+      expect(filter.sortBy).toBe("date");
+      expect(filter.sortOrder).toBe("desc");
 
       expect(dashboardMonthSchema.parse("2026-12")).toBe("2026-12");
       expect(() => dashboardMonthSchema.parse("2026-13")).toThrow();
       expect(() => updateTransactionSchema.parse({})).toThrow();
+    });
+
+    it("memvalidasi filter lanjutan multi-dompet, multi-kategori, rentang nominal, dan sort", () => {
+      const parsed = transactionFilterSchema.parse({
+        walletIds: "w1, w2, w1",
+        categoryIds: ["c1", "c2,c3"],
+        minAmount: "50000.00",
+        maxAmount: "250000.00",
+        sortBy: "amount",
+        sortOrder: "asc",
+      });
+      expect(parsed.walletIds).toEqual(["w1", "w2"]);
+      expect(parsed.categoryIds).toEqual(["c1", "c2", "c3"]);
+      expect(parsed.sortBy).toBe("amount");
+      expect(parsed.sortOrder).toBe("asc");
+
+      // Tolak rentang tanggal terbalik (from > to)
+      expect(() =>
+        transactionFilterSchema.parse({
+          from: "2026-12-31",
+          to: "2026-12-01",
+        }),
+      ).toThrow();
+
+      // Tolak rentang nominal terbalik (minAmount > maxAmount)
+      expect(() =>
+        transactionFilterSchema.parse({
+          minAmount: "500000.00",
+          maxAmount: "100000.00",
+        }),
+      ).toThrow();
+
+      // Tolak lebih dari 20 ID dompet dalam satu request
+      const tooMany = Array.from({ length: 21 }, (_, idx) => `w-${idx}`).join(",");
+      expect(() =>
+        transactionFilterSchema.parse({ walletIds: tooMany }),
+      ).toThrow();
     });
   });
 });
