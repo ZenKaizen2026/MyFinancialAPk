@@ -110,18 +110,90 @@ const filterDateSchema = z
     message: "Format tanggal filter tidak valid (gunakan YYYY-MM-DD atau ISO 8601).",
   });
 
-export const transactionFilterSchema = z.object({
-  from: filterDateSchema.optional(),
-  to: filterDateSchema.optional(),
-  startDate: filterDateSchema.optional(),
-  endDate: filterDateSchema.optional(),
-  walletId: z.string().trim().min(1).optional(),
-  categoryId: z.string().trim().min(1).optional(),
-  type: fullTransactionTypeSchema.optional(),
-  search: z.string().trim().max(100).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-});
+const filterNonNegativeAmountSchema = z
+  .string()
+  .trim()
+  .regex(
+    POSITIVE_DECIMAL_REGEX,
+    "Format nominal filter harus berupa angka desimal non-negatif valid (mis. 50000.00).",
+  )
+  .refine((val) => decimalStringToCents(val) >= 0n, {
+    message: "Nominal filter tidak boleh bernilai negatif.",
+  });
+
+/**
+ * Menerima daftar ID baik sebagai string dipisahkan koma ("w1,w2")
+ * maupun array string (["w1", "w2"]) lalu menormalkannya menjadi array unik (maks. 20 item).
+ */
+const idListFilterSchema = z
+  .union([z.string(), z.array(z.string())])
+  .transform((val) => {
+    const rawItems = Array.isArray(val) ? val : val.split(",");
+    return Array.from(
+      new Set(
+        rawItems
+          .flatMap((item) => item.split(","))
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0),
+      ),
+    );
+  })
+  .refine((items) => items.length <= 20, {
+    message: "Maksimal 20 ID filter yang diperbolehkan dalam satu permintaan.",
+  });
+
+export const transactionSortBySchema = z.enum(["date", "amount", "createdAt"]);
+export const sortOrderSchema = z.enum(["asc", "desc"]);
+
+export const transactionFilterSchema = z
+  .object({
+    from: filterDateSchema.optional(),
+    to: filterDateSchema.optional(),
+    startDate: filterDateSchema.optional(),
+    endDate: filterDateSchema.optional(),
+    walletId: z.string().trim().min(1).optional(),
+    walletIds: idListFilterSchema.optional(),
+    categoryId: z.string().trim().min(1).optional(),
+    categoryIds: idListFilterSchema.optional(),
+    type: fullTransactionTypeSchema.optional(),
+    minAmount: filterNonNegativeAmountSchema.optional(),
+    maxAmount: filterNonNegativeAmountSchema.optional(),
+    search: z.string().trim().max(100).optional(),
+    sortBy: transactionSortBySchema.default("date"),
+    sortOrder: sortOrderSchema.default("desc"),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .superRefine((data, ctx) => {
+    const startRaw = data.from ?? data.startDate;
+    const endRaw = data.to ?? data.endDate;
+
+    if (startRaw && endRaw) {
+      const startMs = Date.parse(
+        ISO_DATE_ONLY_REGEX.test(startRaw) ? `${startRaw}T00:00:00.000Z` : startRaw,
+      );
+      const endMs = Date.parse(
+        ISO_DATE_ONLY_REGEX.test(endRaw) ? `${endRaw}T23:59:59.999Z` : endRaw,
+      );
+      if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && startMs > endMs) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["to"],
+          message: "Tanggal mulai tidak boleh lebih besar dari tanggal akhir.",
+        });
+      }
+    }
+
+    if (data.minAmount && data.maxAmount) {
+      if (decimalStringToCents(data.minAmount) > decimalStringToCents(data.maxAmount)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["maxAmount"],
+          message: "Nominal minimum tidak boleh lebih besar dari nominal maksimum.",
+        });
+      }
+    }
+  });
 
 export const dashboardMonthSchema = z
   .string()
