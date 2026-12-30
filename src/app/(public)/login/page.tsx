@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Lock, Mail } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { CircularLoader } from "@/components/shared/circular-loader";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import { loginFormSchema, type LoginFormValues } from "@/lib/validations";
 export default function LoginPage() {
   const router = useRouter();
   const [serverError, setServerError] = React.useState<string | null>(null);
+  const [isRedirecting, setIsRedirecting] = React.useState(false);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -27,6 +29,8 @@ export default function LoginPage() {
       password: "",
     },
   });
+
+  const showFullLoader = form.formState.isSubmitting || isRedirecting;
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
@@ -43,6 +47,7 @@ export default function LoginPage() {
         return;
       }
 
+      setIsRedirecting(true);
       toast.success("Selamat datang kembali!", {
         description: `Masuk sebagai ${values.email}`,
       });
@@ -121,8 +126,7 @@ export default function LoginPage() {
             type="submit"
             variant="primary"
             size="lg"
-            isLoading={form.formState.isSubmitting}
-            loadingText="Memeriksa akun..."
+            disabled={showFullLoader}
             className="w-full mt-2"
           >
             Masuk
@@ -139,6 +143,12 @@ export default function LoginPage() {
           </Link>
         </p>
       </div>
+
+      {showFullLoader && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-canvas)]/92 backdrop-blur-md">
+          <CircularLoader label="Masuk ke MyFinancial..." />
+        </div>
+      )}
     </div>
   );
 }
