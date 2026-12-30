@@ -216,12 +216,15 @@ async function applyWalletDeltasStrictly(
   }
 }
 
-export async function listTransactions(
+const MAX_CSV_EXPORT_ROWS = 5000;
+
+function buildTransactionListQuery(
   userId: string,
   filters: Partial<TransactionFilterInput> = {},
-): Promise<TransactionListResult> {
-  const page = filters.page ?? 1;
-  const limit = filters.limit ?? 20;
+): {
+  where: Prisma.TransactionWhereInput;
+  orderBy: Prisma.TransactionOrderByWithRelationInput[];
+} {
   const fromValue = filters.from ?? filters.startDate;
   const toValue = filters.to ?? filters.endDate;
   const sortBy = filters.sortBy ?? "date";
@@ -298,6 +301,17 @@ export async function listTransactions(
         ? [{ createdAt: sortOrder }]
         : [{ date: sortOrder }, { createdAt: sortOrder }];
 
+  return { where, orderBy };
+}
+
+export async function listTransactions(
+  userId: string,
+  filters: Partial<TransactionFilterInput> = {},
+): Promise<TransactionListResult> {
+  const page = filters.page ?? 1;
+  const limit = filters.limit ?? 20;
+  const { where, orderBy } = buildTransactionListQuery(userId, filters);
+
   const [transactions, total] = await Promise.all([
     prisma.transaction.findMany({
       where,
@@ -326,6 +340,29 @@ export async function listTransactions(
       hasPrevPage: page > 1 && totalPages > 0,
     },
   };
+}
+
+/**
+ * Mengambil seluruh transaksi terfilter milik `userId` (maks 5.000 baris) untuk ekspor CSV Google Sheets.
+ */
+export async function exportTransactionsForCsv(
+  userId: string,
+  filters: Partial<TransactionFilterInput> = {},
+): Promise<TransactionDTO[]> {
+  const { where, orderBy } = buildTransactionListQuery(userId, filters);
+
+  const transactions = await prisma.transaction.findMany({
+    where,
+    include: {
+      wallet: { select: { name: true } },
+      toWallet: { select: { name: true } },
+      category: { select: { name: true, color: true, icon: true } },
+    },
+    orderBy,
+    take: MAX_CSV_EXPORT_ROWS,
+  });
+
+  return transactions.map(toTransactionDTO);
 }
 
 export async function getTransactionById(
