@@ -4,6 +4,7 @@ import { TransactionModal } from "@/components/forms/transaction-modal";
 import { ReportsAcrylicModal } from "@/components/layout/reports-acrylic-modal";
 import { SidebarRail } from "@/components/layout/sidebar-rail";
 import { Topbar } from "@/components/layout/topbar";
+import { DashboardLoadingGate } from "@/components/shared/circular-loader";
 import { getRequiredSession } from "@/lib/auth";
 
 /**
@@ -41,6 +42,9 @@ export default async function DashboardLayout({
             </main>
           </div>
         </div>
+
+        {/* Circular Loader Awal (transisi keluar 0.5 detik saat data siap) */}
+        <DashboardLoadingGate />
 
         {/* Global Acrylic Modals */}
         <TransactionModal />
