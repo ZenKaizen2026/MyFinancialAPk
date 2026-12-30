@@ -152,6 +152,7 @@ async function apiRequest<T>(
 interface FinanceContextValue {
   user: User;
   isLoading: boolean;
+  isInitialLoading: boolean;
   error: string | null;
   refreshData: () => Promise<void>;
   selectedMonth: string;
@@ -239,6 +240,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [monthlySeries, setMonthlySeries] = React.useState<MonthlyCashFlowItem[]>([]);
   const [weeklySeries, setWeeklySeries] = React.useState<WeeklyCashFlowItem[]>([]);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const [isTransactionModalOpen, setIsTransactionModalOpen] = React.useState(false);
@@ -288,6 +290,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     if (!walletsRes.ok) {
       setError(walletsRes.message);
       setIsLoading(false);
+      setHasLoadedOnce(true);
       return;
     }
 
@@ -356,6 +359,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
 
     setIsLoading(false);
+    setHasLoadedOnce(true);
   }, [selectedMonth]);
 
   React.useEffect(() => {
@@ -571,6 +575,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       isLoading,
+      isInitialLoading: !hasLoadedOnce && isLoading,
       error,
       refreshData,
       selectedMonth,
@@ -610,6 +615,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [
       user,
       isLoading,
+      hasLoadedOnce,
       error,
       refreshData,
       selectedMonth,
