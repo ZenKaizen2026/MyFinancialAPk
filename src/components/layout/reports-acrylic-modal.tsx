@@ -65,13 +65,53 @@ export function ReportsAcrylicModal() {
 
   const handleDownload = async () => {
     setIsDownloading(true);
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    const chosen = reportOptions.find((r) => r.id === selectedId);
-    setIsDownloading(false);
-    closeReportsModal();
-    toast.success(`Pratinjau "${chosen?.title ?? "Laporan"}" siap!`, {
-      description: `Periode ${formatMonthLabelID(selectedMonth)} — Ekspor CSV penuh tersedia pada rilis pasca-MVP.`,
-    });
+    try {
+      const [yearStr, monthStr] = selectedMonth.split("-");
+      const year = Number(yearStr);
+      const month = Number(monthStr);
+      const params = new URLSearchParams();
+
+      if (year && month) {
+        const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+        params.set("from", `${yearStr}-${monthStr}-01`);
+        params.set("to", `${yearStr}-${monthStr}-${String(lastDay).padStart(2, "0")}`);
+      }
+
+      if (selectedId === "expense-breakdown") {
+        params.set("type", "EXPENSE");
+      }
+
+      const res = await fetch(`/api/v1/transactions/export?${params.toString()}`, {
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        toast.error("Gagal mengunduh laporan CSV", {
+          description: "Coba lagi beberapa saat atau pastikan sesi login aktif.",
+        });
+        return;
+      }
+
+      const blob = await res.blob();
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `myfinancial-${selectedId}-${selectedMonth}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(objectUrl);
+
+      const chosen = reportOptions.find((r) => r.id === selectedId);
+      closeReportsModal();
+      toast.success(`CSV "${chosen?.title ?? "Laporan"}" diunduh!`, {
+        description: `Periode ${formatMonthLabelID(selectedMonth)} — Kompatibel langsung dengan Google Sheets.`,
+      });
+    } catch {
+      toast.error("Gagal terhubung ke server saat mengunduh laporan.");
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   return (
