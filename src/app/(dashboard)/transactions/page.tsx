@@ -55,6 +55,49 @@ export default function TransactionsPage() {
   const [page, setPage] = React.useState(1);
   const [deletingTx, setDeletingTx] = React.useState<Transaction | null>(null);
   const [isDeletingTx, setIsDeletingTx] = React.useState(false);
+  const [isExporting, setIsExporting] = React.useState(false);
+
+  const handleExportCsv = async () => {
+    setIsExporting(true);
+    try {
+      const params = new URLSearchParams();
+      if (typeFilter !== "ALL") params.set("type", typeFilter);
+      if (walletFilter) params.set("walletId", walletFilter);
+      if (categoryFilter) params.set("categoryId", categoryFilter);
+      if (startDate) params.set("startDate", startDate);
+      if (endDate) params.set("endDate", endDate);
+      if (search.trim()) params.set("search", search.trim());
+
+      const qs = params.toString();
+      const url = `/api/v1/transactions/export${qs ? `?${qs}` : ""}`;
+      const res = await fetch(url, { credentials: "include" });
+
+      if (!res.ok) {
+        toast.error("Gagal mengekspor CSV", {
+          description: "Pastikan kamu masih login lalu coba lagi.",
+        });
+        return;
+      }
+
+      const blob = await res.blob();
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `myfinancial-transaksi-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(objectUrl);
+
+      toast.success("CSV berhasil diunduh!", {
+        description: "Siap langsung di-import ke Google Sheets (UTF-8 + angka numerik rapi).",
+      });
+    } catch {
+      toast.error("Gagal terhubung ke server saat mengekspor CSV.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const hasActiveFilter = Boolean(
     search.trim() ||
@@ -132,6 +175,17 @@ export default function TransactionsPage() {
         breadcrumb="Riwayat Arus Kas"
         title="Daftar Transaksi"
         showMonthPicker={false}
+        action={
+          <Button
+            variant="secondary"
+            isLoading={isExporting}
+            loadingText="Mengekspor..."
+            onClick={handleExportCsv}
+          >
+            <MyFinancialIcon name="act-download" size={16} />
+            <span>Export CSV</span>
+          </Button>
+        }
       />
 
       {/* Filter Bar */}
