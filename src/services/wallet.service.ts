@@ -17,6 +17,8 @@ export interface WalletDTO {
   liquidityTier: AssetLiquidity | null;
   initialBalance: string;
   currentBalance: string;
+  allowNegative: boolean;
+  negativeLimit: string | null;
   currency: string;
   color: string | null;
   icon: string | null;
@@ -36,6 +38,8 @@ function toWalletDTO(wallet: {
   liquidityTier: AssetLiquidity | null;
   initialBalance: Prisma.Decimal;
   currentBalance: Prisma.Decimal;
+  allowNegative?: boolean;
+  negativeLimit?: Prisma.Decimal | null;
   currency: string;
   color: string | null;
   icon: string | null;
@@ -49,6 +53,9 @@ function toWalletDTO(wallet: {
     liquidityTier: wallet.liquidityTier,
     initialBalance: normalizeDecimal(wallet.initialBalance),
     currentBalance: normalizeDecimal(wallet.currentBalance),
+    allowNegative: wallet.allowNegative ?? false,
+    negativeLimit:
+      wallet.negativeLimit != null ? normalizeDecimal(wallet.negativeLimit) : null,
     currency: wallet.currency,
     color: wallet.color,
     icon: wallet.icon,
@@ -119,6 +126,14 @@ export async function createWallet(
     classification === WalletClassification.LIABILITY
       ? null
       : (input.liquidityTier ?? AssetLiquidity.CASH_LIQUID);
+  const allowNegative =
+    classification === WalletClassification.LIABILITY
+      ? false
+      : (input.allowNegative ?? false);
+  const negativeLimit =
+    allowNegative && input.negativeLimit != null
+      ? new Prisma.Decimal(normalizeDecimal(input.negativeLimit))
+      : null;
 
   const wallet = await prisma.wallet.create({
     data: {
@@ -129,6 +144,8 @@ export async function createWallet(
       liquidityTier,
       initialBalance: new Prisma.Decimal(normalizedInitial),
       currentBalance: new Prisma.Decimal(normalizedInitial),
+      allowNegative,
+      negativeLimit,
       currency: input.currency,
       color: input.color ?? null,
       icon: input.icon ?? null,
@@ -163,25 +180,81 @@ export async function updateWallet(
         ? input.liquidityTier
         : (existing.liquidityTier ?? AssetLiquidity.CASH_LIQUID);
 
+  const existingAllowNegative = existing.allowNegative ?? false;
+  const nextAllowNegative =
+    nextClassification === WalletClassification.LIABILITY
+      ? false
+      : input.allowNegative !== undefined
+        ? input.allowNegative
+        : existingAllowNegative;
+
+  const existingCurrentCents = decimalStringToCents(existing.currentBalance.toString());
+
+  if (!nextAllowNegative && existingCurrentCents < 0n && input.initialBalance === undefined) {
+    throw new ServiceError(
+      "VALIDATION_ERROR",
+      "Lunasi saldo minus terlebih dahulu sebelum menonaktifkan mode saldo minus.",
+      400,
+    );
+  }
+
+  let nextNegativeLimit: Prisma.Decimal | null | undefined;
+  if (!nextAllowNegative) {
+    nextNegativeLimit = null;
+  } else if (input.negativeLimit !== undefined) {
+    nextNegativeLimit =
+      input.negativeLimit === null
+        ? null
+        : new Prisma.Decimal(normalizeDecimal(input.negativeLimit));
+  }
+
+  const effectiveLimitCents =
+    nextNegativeLimit !== undefined
+      ? nextNegativeLimit === null
+        ? null
+        : decimalStringToCents(nextNegativeLimit.toString())
+      : existing.negativeLimit != null
+        ? decimalStringToCents(existing.negativeLimit.toString())
+        : null;
+
   let nextInitialDecimal: Prisma.Decimal | undefined;
   let nextCurrentDecimal: Prisma.Decimal | undefined;
 
   if (input.initialBalance !== undefined) {
     const oldInitialCents = decimalStringToCents(existing.initialBalance.toString());
     const newInitialCents = decimalStringToCents(input.initialBalance);
-    const oldCurrentCents = decimalStringToCents(existing.currentBalance.toString());
-    const nextCurrentCents = oldCurrentCents + (newInitialCents - oldInitialCents);
+    const nextCurrentCents = existingCurrentCents + (newInitialCents - oldInitialCents);
 
     if (nextCurrentCents < 0n) {
-      throw new ServiceError(
-        "VALIDATION_ERROR",
-        "Perubahan saldo awal membuat saldo saat ini menjadi negatif.",
-        400,
-      );
+      if (!nextAllowNegative) {
+        throw new ServiceError(
+          "VALIDATION_ERROR",
+          "Perubahan saldo awal membuat saldo saat ini menjadi negatif.",
+          400,
+        );
+      }
+      if (effectiveLimitCents !== null && nextCurrentCents < -effectiveLimitCents) {
+        throw new ServiceError(
+          "VALIDATION_ERROR",
+          "Perubahan saldo awal melebihi batas maksimal saldo minus dompet.",
+          400,
+        );
+      }
     }
 
     nextInitialDecimal = new Prisma.Decimal(centsToDecimalString(newInitialCents));
     nextCurrentDecimal = new Prisma.Decimal(centsToDecimalString(nextCurrentCents));
+  } else if (
+    nextAllowNegative &&
+    existingCurrentCents < 0n &&
+    effectiveLimitCents !== null &&
+    existingCurrentCents < -effectiveLimitCents
+  ) {
+    throw new ServiceError(
+      "VALIDATION_ERROR",
+      "Batas saldo minus baru lebih kecil dari saldo minus saat ini.",
+      400,
+    );
   }
 
   const updated = await prisma.wallet.update({
@@ -193,6 +266,10 @@ export async function updateWallet(
       ...(input.classification !== undefined || input.liquidityTier !== undefined
         ? { liquidityTier: nextLiquidityTier }
         : {}),
+      ...(input.allowNegative !== undefined || input.classification !== undefined
+        ? { allowNegative: nextAllowNegative }
+        : {}),
+      ...(nextNegativeLimit !== undefined ? { negativeLimit: nextNegativeLimit } : {}),
       ...(nextInitialDecimal !== undefined ? { initialBalance: nextInitialDecimal } : {}),
       ...(nextCurrentDecimal !== undefined ? { currentBalance: nextCurrentDecimal } : {}),
       ...(input.color !== undefined ? { color: input.color } : {}),

@@ -61,9 +61,12 @@ export interface DashboardSummaryDTO {
 export interface FinancialSummaryDTO {
   month: string;
   totalAssets: string;
+  totalPositiveAssets: string;
   liquidAssets: string;
   investmentAssets: string;
   totalLiabilities: string;
+  totalShortTermLiabilities: string;
+  negativeWalletsCount: number;
   netWorth: string;
   liquidityRatio: number;
   monthlyIncome: string;
@@ -374,11 +377,16 @@ export async function getFinancialSummary(
   let liquidAssetsCents = 0n;
   let investmentAssetsCents = 0n;
   let totalLiabilitiesCents = 0n;
+  let negativeWalletsCount = 0;
 
   for (const w of wallets) {
     const balanceCents = decimalStringToCents(w.currentBalance.toString());
     if (w.classification === WalletClassification.LIABILITY) {
       totalLiabilitiesCents += balanceCents;
+    } else if (balanceCents < 0n) {
+      // Dompet aset yang sedang minus (overdraft/talangan) otomatis menjadi kewajiban jangka pendek
+      totalLiabilitiesCents += -balanceCents;
+      negativeWalletsCount += 1;
     } else {
       totalAssetsCents += balanceCents;
       if (w.liquidityTier === AssetLiquidity.INVESTMENT_FIXED) {
@@ -408,12 +416,18 @@ export async function getFinancialSummary(
       ? Number((liquidAssetsCents * 1000n) / totalAssetsCents) / 10
       : 0;
 
+  const totalAssetsStr = centsToDecimalString(totalAssetsCents);
+  const totalLiabilitiesStr = centsToDecimalString(totalLiabilitiesCents);
+
   return {
     month: target.key,
-    totalAssets: centsToDecimalString(totalAssetsCents),
+    totalAssets: totalAssetsStr,
+    totalPositiveAssets: totalAssetsStr,
     liquidAssets: centsToDecimalString(liquidAssetsCents),
     investmentAssets: centsToDecimalString(investmentAssetsCents),
-    totalLiabilities: centsToDecimalString(totalLiabilitiesCents),
+    totalLiabilities: totalLiabilitiesStr,
+    totalShortTermLiabilities: totalLiabilitiesStr,
+    negativeWalletsCount,
     netWorth: centsToDecimalString(netWorthCents),
     liquidityRatio,
     monthlyIncome: centsToDecimalString(monthlyIncomeCents),
