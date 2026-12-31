@@ -9,6 +9,7 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 ## [Unreleased]
 
 ### Added
+- Saldo Minus Selektif per dompet (`allowNegative` & `negativeLimit` opsional pada model `Wallet`) untuk mendukung kasus talangan COD driver tanpa melonggarkan dompet ketat; saldo minus otomatis dihitung sebagai kewajiban jangka pendek pada Net Worth (`GET /api/v1/dashboard/financial-summary`), disertai toggle pengaturan, badge `"Minus · Perlu Pelunasan"`, tombol cepat `"Lunasi Selisih"` di `/wallets`, dan pratinjau saldo adaptif pada `TransactionModal`.
 - Backend & REST API v1 Anggaran Bulanan per kategori (`prisma.budget`, `budget.service.ts`, `GET/POST /api/v1/budgets`, `PATCH/DELETE /api/v1/budgets/[id]`) lengkap dengan peringatan mendekati batas (`SAFE` / `WARNING` / `EXCEEDED`).
 - Filter transaksi lanjutan server-side pada `GET /api/v1/transactions` (`walletIds`, `categoryIds`, `minAmount`/`maxAmount`, `sortBy`/`sortOrder`, validasi rentang tanggal, serta metadata paginasi `hasNextPage`/`hasPrevPage`).
 - File `LICENSE` dengan hak cipta penuh (**All Rights Reserved**) serta bagian lisensi pada `README.md`.
