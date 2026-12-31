@@ -115,6 +115,8 @@ model Wallet {
   liquidityTier  AssetLiquidity?      @default(CASH_LIQUID)
   initialBalance Decimal              @default(0) @db.Decimal(18, 2)
   currentBalance Decimal              @default(0) @db.Decimal(18, 2)
+  allowNegative  Boolean              @default(false)
+  negativeLimit  Decimal?             @db.Decimal(18, 2)
   currency       String               @default("IDR")
   color          String?
   icon           String?
