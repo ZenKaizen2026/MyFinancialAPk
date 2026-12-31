@@ -61,6 +61,8 @@ interface WalletBalanceSnapshot {
   id: string;
   classification: WalletClassification;
   currentBalance: Prisma.Decimal;
+  allowNegative?: boolean;
+  negativeLimit?: Prisma.Decimal | null;
 }
 
 function normalizeDecimal(value: Prisma.Decimal | string): string {
@@ -196,11 +198,32 @@ async function applyWalletDeltasStrictly(
     const nextCents = currentCents + delta;
 
     if (nextCents < 0n) {
-      const message =
-        wallet.classification === WalletClassification.LIABILITY
-          ? "Nominal pembayaran melebihi sisa liabilitas/utang pada dompet tujuan."
-          : "Saldo dompet tidak mencukupi (saldo tidak diperbolehkan minus).";
-      throw new ServiceError("VALIDATION_ERROR", message, 400);
+      if (wallet.classification === WalletClassification.LIABILITY) {
+        throw new ServiceError(
+          "VALIDATION_ERROR",
+          "Nominal pembayaran melebihi sisa liabilitas/utang pada dompet tujuan.",
+          400,
+        );
+      }
+
+      if (!wallet.allowNegative) {
+        throw new ServiceError(
+          "VALIDATION_ERROR",
+          "Saldo dompet tidak mencukupi (saldo tidak diperbolehkan minus).",
+          400,
+        );
+      }
+
+      if (wallet.negativeLimit != null) {
+        const limitCents = decimalStringToCents(wallet.negativeLimit.toString());
+        if (nextCents < -limitCents) {
+          throw new ServiceError(
+            "VALIDATION_ERROR",
+            "Transaksi melebihi batas maksimal saldo minus yang diizinkan pada dompet ini.",
+            400,
+          );
+        }
+      }
     }
 
     nextBalances.set(walletId, nextCents);
@@ -399,7 +422,13 @@ export async function createTransaction(
   return prisma.$transaction(async (tx) => {
     const wallet = await tx.wallet.findFirst({
       where: { id: input.walletId, userId },
-      select: { id: true, classification: true, currentBalance: true },
+      select: {
+        id: true,
+        classification: true,
+        currentBalance: true,
+        allowNegative: true,
+        negativeLimit: true,
+      },
     });
 
     if (!wallet) {
@@ -437,7 +466,13 @@ export async function createTransaction(
 
       toWallet = await tx.wallet.findFirst({
         where: { id: input.toWalletId, userId },
-        select: { id: true, classification: true, currentBalance: true },
+        select: {
+          id: true,
+          classification: true,
+          currentBalance: true,
+          allowNegative: true,
+          negativeLimit: true,
+        },
       });
 
       if (!toWallet) {
@@ -595,7 +630,13 @@ export async function updateTransaction(
 
     const wallets = await tx.wallet.findMany({
       where: { userId, id: { in: walletIds } },
-      select: { id: true, classification: true, currentBalance: true },
+      select: {
+        id: true,
+        classification: true,
+        currentBalance: true,
+        allowNegative: true,
+        negativeLimit: true,
+      },
     });
 
     const walletsById = new Map<string, WalletBalanceSnapshot>(
@@ -693,7 +734,13 @@ export async function deleteTransaction(
 
     const wallets = await tx.wallet.findMany({
       where: { userId, id: { in: walletIds } },
-      select: { id: true, classification: true, currentBalance: true },
+      select: {
+        id: true,
+        classification: true,
+        currentBalance: true,
+        allowNegative: true,
+        negativeLimit: true,
+      },
     });
 
     const walletsById = new Map<string, WalletBalanceSnapshot>(
@@ -829,7 +876,14 @@ export async function createTransfer(
   return prisma.$transaction(async (tx) => {
     const wallets = await tx.wallet.findMany({
       where: { userId, id: { in: [input.fromWalletId, input.toWalletId] } },
-      select: { id: true, name: true, classification: true, currentBalance: true },
+      select: {
+        id: true,
+        name: true,
+        classification: true,
+        currentBalance: true,
+        allowNegative: true,
+        negativeLimit: true,
+      },
     });
 
     const fromWallet = wallets.find((w) => w.id === input.fromWalletId);
@@ -976,7 +1030,14 @@ export async function createCodSettlement(
   return prisma.$transaction(async (tx) => {
     const wallets = await tx.wallet.findMany({
       where: { userId, id: { in: [input.fromWalletId, input.toWalletId] } },
-      select: { id: true, name: true, classification: true, currentBalance: true },
+      select: {
+        id: true,
+        name: true,
+        classification: true,
+        currentBalance: true,
+        allowNegative: true,
+        negativeLimit: true,
+      },
     });
 
     const fromWallet = wallets.find((w) => w.id === input.fromWalletId);
