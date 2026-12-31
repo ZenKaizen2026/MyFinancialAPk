@@ -27,6 +27,14 @@ export const nonNegativeDecimalStringSchema = z
     message: "Saldo awal tidak boleh bernilai negatif.",
   });
 
+export const positiveLimitDecimalStringSchema = z
+  .string()
+  .trim()
+  .regex(DECIMAL_REGEX, "Batas saldo minus harus berupa angka desimal valid (maks. 2 digit desimal).")
+  .refine((val) => decimalStringToCents(val) > 0n, {
+    message: "Batas saldo minus harus lebih besar dari 0.",
+  });
+
 export const createWalletSchema = z
   .object({
     name: z
@@ -38,6 +46,8 @@ export const createWalletSchema = z
     classification: walletClassificationSchema.default("ASSET"),
     liquidityTier: assetLiquiditySchema.nullable().optional(),
     initialBalance: nonNegativeDecimalStringSchema.default("0.00"),
+    allowNegative: z.boolean().default(false),
+    negativeLimit: positiveLimitDecimalStringSchema.nullable().optional(),
     currency: z
       .string()
       .trim()
@@ -60,6 +70,20 @@ export const createWalletSchema = z
         message: "Dompet bertipe Liabilitas tidak memiliki sub-kategori likuiditas aset.",
       });
     }
+    if (data.classification === "LIABILITY" && data.allowNegative) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["allowNegative"],
+        message: "Mode saldo minus hanya berlaku untuk dompet bertipe Aset.",
+      });
+    }
+    if (!data.allowNegative && data.negativeLimit != null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["negativeLimit"],
+        message: "Aktifkan mode saldo minus terlebih dahulu untuk mengatur batas minus.",
+      });
+    }
   });
 
 export const updateWalletSchema = z
@@ -74,6 +98,8 @@ export const updateWalletSchema = z
     classification: walletClassificationSchema.optional(),
     liquidityTier: assetLiquiditySchema.nullable().optional(),
     initialBalance: nonNegativeDecimalStringSchema.optional(),
+    allowNegative: z.boolean().optional(),
+    negativeLimit: positiveLimitDecimalStringSchema.nullable().optional(),
     color: z
       .string()
       .trim()
@@ -91,6 +117,20 @@ export const updateWalletSchema = z
         code: z.ZodIssueCode.custom,
         path: ["liquidityTier"],
         message: "Dompet bertipe Liabilitas tidak memiliki sub-kategori likuiditas aset.",
+      });
+    }
+    if (data.classification === "LIABILITY" && data.allowNegative) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["allowNegative"],
+        message: "Mode saldo minus hanya berlaku untuk dompet bertipe Aset.",
+      });
+    }
+    if (data.allowNegative === false && data.negativeLimit != null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["negativeLimit"],
+        message: "Batas minus tidak dapat diatur jika mode saldo minus dinonaktifkan.",
       });
     }
   });

@@ -123,27 +123,41 @@ export const codSettlementFormSchema = z
 
 export type CodSettlementFormValues = z.infer<typeof codSettlementFormSchema>;
 
-export const walletFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Nama dompet wajib diisi.")
-    .max(60, "Nama dompet maksimal 60 karakter."),
-  type: z.enum(["CASH", "BANK", "EWALLET", "INVESTMENT", "CREDIT_DEBT", "OTHER"]),
-  initialBalance: z
-    .string()
-    .min(1, "Saldo awal wajib diisi.")
-    .refine(isNonNegativeDecimalString, "Saldo awal tidak boleh bernilai negatif."),
-  icon: z
-    .enum([
-      "nav-wallets",
-      "wallet-bank",
-      "wallet-ewallet",
-      "wallet-shopeepay",
-      "wallet-gopay",
-    ])
-    .optional(),
-});
+export const walletFormSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, "Nama dompet wajib diisi.")
+      .max(60, "Nama dompet maksimal 60 karakter."),
+    type: z.enum(["CASH", "BANK", "EWALLET", "INVESTMENT", "CREDIT_DEBT", "OTHER"]),
+    initialBalance: z
+      .string()
+      .min(1, "Saldo awal wajib diisi.")
+      .refine(isNonNegativeDecimalString, "Saldo awal tidak boleh bernilai negatif."),
+    allowNegative: z.boolean().optional(),
+    negativeLimit: z.string().optional().or(z.literal("")),
+    icon: z
+      .enum([
+        "nav-wallets",
+        "wallet-bank",
+        "wallet-ewallet",
+        "wallet-shopeepay",
+        "wallet-gopay",
+      ])
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.allowNegative && data.negativeLimit && data.negativeLimit.trim() !== "") {
+      if (!isPositiveDecimalString(data.negativeLimit)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["negativeLimit"],
+          message: "Batas saldo minus harus lebih besar dari Rp 0.",
+        });
+      }
+    }
+  });
 
 export type WalletFormValues = z.infer<typeof walletFormSchema>;
 
