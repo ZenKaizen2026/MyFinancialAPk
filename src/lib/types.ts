@@ -33,6 +33,8 @@ export interface Wallet {
   liquidityTier?: "CASH_LIQUID" | "INVESTMENT_FIXED" | null;
   initialBalance: DecimalString;
   currentBalance: DecimalString;
+  allowNegative?: boolean;
+  negativeLimit?: DecimalString | null;
   currency: string;
   color: string | null;
   icon: MyFinancialIconName | string | null;
@@ -125,14 +127,24 @@ export interface DashboardSummary {
 export interface FinancialSummary {
   month: string;
   totalAssets: DecimalString;
+  totalPositiveAssets?: DecimalString;
   liquidAssets: DecimalString;
   investmentAssets: DecimalString;
   totalLiabilities: DecimalString;
+  totalShortTermLiabilities?: DecimalString;
+  negativeWalletsCount?: number;
   netWorth: DecimalString;
   liquidityRatio: number;
   monthlyIncome: DecimalString;
   monthlyExpense: DecimalString;
   netCashflow: DecimalString;
+}
+
+export interface TransferPrefill {
+  fromWalletId?: string;
+  toWalletId?: string;
+  amount?: DecimalString;
+  note?: string;
 }
 
 export interface MonthlyCashFlowItem {
@@ -209,6 +221,8 @@ export interface CreateWalletInput {
   name: string;
   type: WalletType;
   initialBalance: DecimalString;
+  allowNegative?: boolean;
+  negativeLimit?: DecimalString | null;
   currency?: string;
   color?: string | null;
   icon?: MyFinancialIconName | null;
@@ -218,6 +232,8 @@ export interface UpdateWalletInput {
   name?: string;
   type?: WalletType;
   initialBalance?: DecimalString;
+  allowNegative?: boolean;
+  negativeLimit?: DecimalString | null;
   color?: string | null;
   icon?: MyFinancialIconName | null;
 }
