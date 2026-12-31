@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeftRight, AlertTriangle, Wallet } from "lucide-react";
+import { ArrowLeftRight, AlertTriangle, Info, Wallet } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { MyFinancialIcon } from "@/components/icons/my-financial-icon";
@@ -21,7 +21,7 @@ import {
   decimalStringToCents,
   formatIDR,
 } from "@/lib/money";
-import type { TransactionType } from "@/lib/types";
+import type { TransactionType, Wallet as WalletItem } from "@/lib/types";
 import {
   codSettlementFormSchema,
   isNonNegativeDecimalString,
@@ -64,6 +64,37 @@ function tryToCents(val?: string): bigint | null {
   }
 }
 
+type BalanceOutcome =
+  | { status: "ok" }
+  | { status: "overdraft_allowed" }
+  | { status: "overdraft_limit_exceeded"; limit: string }
+  | { status: "blocked" };
+
+function evaluateBalanceOutcome(
+  wallet: WalletItem | undefined,
+  nextCents: bigint | null
+): BalanceOutcome {
+  if (!wallet || nextCents === null || nextCents >= 0n) {
+    return { status: "ok" };
+  }
+
+  if (!wallet.allowNegative) {
+    return { status: "blocked" };
+  }
+
+  if (wallet.negativeLimit) {
+    const limitCents = decimalStringToCents(wallet.negativeLimit);
+    if (nextCents < -limitCents) {
+      return {
+        status: "overdraft_limit_exceeded",
+        limit: wallet.negativeLimit,
+      };
+    }
+  }
+
+  return { status: "overdraft_allowed" };
+}
+
 /**
  * Form Modal Akrilik untuk Catat / Edit Transaksi + Transfer Antar Dompet + Mutasi / Settlement COD.
  */
@@ -72,6 +103,7 @@ export function TransactionModal() {
   const {
     isTransactionModalOpen,
     editingTransaction,
+    transferPrefill,
     closeTransactionModal,
     defaultTransactionType,
     wallets,
@@ -195,12 +227,12 @@ export function TransactionModal() {
     });
 
     transferForm.reset({
-      fromWalletId: firstWalletId,
-      toWalletId: secondWalletId,
-      amount: "",
+      fromWalletId: transferPrefill?.fromWalletId ?? firstWalletId,
+      toWalletId: transferPrefill?.toWalletId ?? secondWalletId,
+      amount: transferPrefill?.amount ?? "",
       adminFee: "0.00",
       date: today,
-      note: "",
+      note: transferPrefill?.note ?? "",
     });
 
     codForm.reset({
@@ -215,6 +247,7 @@ export function TransactionModal() {
   }, [
     isTransactionModalOpen,
     editingTransaction,
+    transferPrefill,
     defaultTransactionType,
     wallets,
     categories,
@@ -377,6 +410,22 @@ export function TransactionModal() {
 
   // --- Live Previews untuk Transfer Biasa ---
   const tFromId = transferForm.watch("fromWalletId");
+  // --- Live Preview untuk Transaksi Standar (EXPENSE) ---
+  const sWalletId = stdForm.watch("walletId");
+  const sAmountStr = stdForm.watch("amount");
+  const sWallet = wallets.find((w) => w.id === sWalletId);
+  const sAmountCents = isPositiveDecimalString(sAmountStr ?? "")
+    ? tryToCents(sAmountStr)
+    : null;
+  const sAfter =
+    !isEditing &&
+    watchedStdType === "EXPENSE" &&
+    sWallet &&
+    sAmountCents !== null
+      ? decimalStringToCents(sWallet.currentBalance) - sAmountCents
+      : null;
+  const sOutcome = evaluateBalanceOutcome(sWallet, sAfter);
+
   const tToId = transferForm.watch("toWalletId");
   const tAmountStr = transferForm.watch("amount");
   const tFeeStr = transferForm.watch("adminFee");
@@ -398,7 +447,12 @@ export function TransactionModal() {
   const tFromAfter =
     tAmountCents !== null ? tFromCurrent - tAmountCents - tFeeCents : null;
   const tToAfter = tAmountCents !== null ? tToCurrent + tAmountCents : null;
-  const tInsufficient = tFromAfter !== null && tFromAfter < 0n && !isEditing;
+  const tOutcome = !isEditing
+    ? evaluateBalanceOutcome(tFromWallet, tFromAfter)
+    : ({ status: "ok" } as BalanceOutcome);
+  const tInsufficient =
+    tOutcome.status === "blocked" ||
+    tOutcome.status === "overdraft_limit_exceeded";
 
   // --- Live Previews untuk Mutasi / COD ---
   const cFromId = codForm.watch("fromWalletId");
@@ -427,7 +481,10 @@ export function TransactionModal() {
     cDeductedCents !== null ? cFromCurrent - cDeductedCents : null;
   const cToAfter =
     cReceivedCents !== null ? cToCurrent + cReceivedCents : null;
-  const cInsufficient = cFromAfter !== null && cFromAfter < 0n;
+  const cOutcome = evaluateBalanceOutcome(cFromWallet, cFromAfter);
+  const cInsufficient =
+    cOutcome.status === "blocked" ||
+    cOutcome.status === "overdraft_limit_exceeded";
 
   if (needsWalletFirst) {
     return (
@@ -628,6 +685,29 @@ export function TransactionModal() {
                 />
               </div>
             </div>
+
+            {sWallet && sAfter !== null && sOutcome.status !== "ok" && (
+              <div
+                className={
+                  sOutcome.status === "overdraft_allowed"
+                    ? "flex items-start gap-2 rounded-[var(--radius-inner)] border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
+                    : "flex items-start gap-2 rounded-[var(--radius-inner)] border border-[var(--expense)]/30 bg-[var(--expense-bg)] p-3 text-xs text-[var(--expense)]"
+                }
+              >
+                {sOutcome.status === "overdraft_allowed" ? (
+                  <Info className="size-4 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+                )}
+                <span>
+                  {sOutcome.status === "overdraft_allowed"
+                    ? `Saldo ${sWallet.name} akan menjadi ${formatIDR(centsToDecimalString(sAfter))} (tercatat sebagai talangan/kewajiban sementara).`
+                    : sOutcome.status === "overdraft_limit_exceeded"
+                      ? `Pengeluaran melebihi batas maksimal minus ${sWallet.name} (maks. -${formatIDR(sOutcome.limit)}).`
+                      : `Saldo ${sWallet.name} tidak mencukupi (saldo tidak boleh minus).`}
+                </span>
+              </div>
+            )}
 
             <div>
               <Label htmlFor="tx-date">Tanggal Transaksi</Label>
@@ -863,12 +943,31 @@ export function TransactionModal() {
                         otomatis dicatat sebagai Pengeluaran.
                       </p>
                     )}
-                    {tInsufficient && (
+                    {tOutcome.status === "blocked" && (
                       <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--expense)] pt-1">
                         <AlertTriangle className="size-3.5 shrink-0" />
                         <span>
                           Saldo {tFromWallet.name} tidak mencukupi (saldo tidak
                           boleh minus).
+                        </span>
+                      </p>
+                    )}
+                    {tOutcome.status === "overdraft_limit_exceeded" && (
+                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--expense)] pt-1">
+                        <AlertTriangle className="size-3.5 shrink-0" />
+                        <span>
+                          Transfer melebihi batas maksimal minus{" "}
+                          {tFromWallet.name} (maks. -{formatIDR(tOutcome.limit)}).
+                        </span>
+                      </p>
+                    )}
+                    {tOutcome.status === "overdraft_allowed" && (
+                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 pt-1">
+                        <Info className="size-3.5 shrink-0" />
+                        <span>
+                          Saldo {tFromWallet.name} akan menjadi{" "}
+                          {formatIDR(centsToDecimalString(tFromAfter))} (tercatat
+                          sebagai talangan/kewajiban sementara).
                         </span>
                       </p>
                     )}
@@ -1085,12 +1184,32 @@ export function TransactionModal() {
                           </span>
                         </div>
                       </div>
-                      {cInsufficient && (
+                      {cOutcome.status === "blocked" && (
                         <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--expense)] pt-1">
                           <AlertTriangle className="size-3.5 shrink-0" />
                           <span>
                             Saldo {cFromWallet.name} tidak mencukupi untuk
-                            potongan COD.
+                            potongan COD. Aktifkan mode &ldquo;Izinkan Saldo Minus&rdquo;
+                            di halaman Dompet jika ini dompet driver/talangan.
+                          </span>
+                        </p>
+                      )}
+                      {cOutcome.status === "overdraft_limit_exceeded" && (
+                        <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--expense)] pt-1">
+                          <AlertTriangle className="size-3.5 shrink-0" />
+                          <span>
+                            Potongan COD melebihi batas maksimal minus{" "}
+                            {cFromWallet.name} (maks. -{formatIDR(cOutcome.limit)}).
+                          </span>
+                        </p>
+                      )}
+                      {cOutcome.status === "overdraft_allowed" && (
+                        <p className="flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 pt-1">
+                          <Info className="size-3.5 shrink-0" />
+                          <span>
+                            Saldo {cFromWallet.name} akan menjadi{" "}
+                            {formatIDR(centsToDecimalString(cFromAfter))} (tercatat
+                            sebagai talangan COD/kewajiban sementara).
                           </span>
                         </p>
                       )}
