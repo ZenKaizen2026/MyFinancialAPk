@@ -116,7 +116,7 @@ export async function getWalletById(userId: string, id: string): Promise<WalletD
 
 export async function createWallet(
   userId: string,
-  input: CreateWalletInput,
+  input: Omit<CreateWalletInput, "allowNegative"> & { allowNegative?: boolean },
 ): Promise<WalletDTO> {
   await ensureUniqueWalletName(prisma, userId, input.name);
 
