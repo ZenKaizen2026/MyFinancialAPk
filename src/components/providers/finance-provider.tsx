@@ -19,6 +19,7 @@ import type {
   Transaction,
   TransactionType,
   TransferMutationResponse,
+  TransferPrefill,
   UpdateCategoryInput,
   UpdateSavingGoalPayload,
   UpdateTransactionInput,
@@ -169,7 +170,11 @@ interface FinanceContextValue {
   // Modal controls
   isTransactionModalOpen: boolean;
   editingTransaction: Transaction | null;
-  openCreateTransactionModal: (defaultType?: TransactionType) => void;
+  transferPrefill: TransferPrefill | null;
+  openCreateTransactionModal: (
+    defaultType?: TransactionType,
+    prefill?: TransferPrefill
+  ) => void;
   openEditTransactionModal: (tx: Transaction) => void;
   closeTransactionModal: () => void;
   defaultTransactionType: TransactionType;
@@ -245,6 +250,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   const [isTransactionModalOpen, setIsTransactionModalOpen] = React.useState(false);
   const [editingTransaction, setEditingTransaction] = React.useState<Transaction | null>(null);
+  const [transferPrefill, setTransferPrefill] = React.useState<TransferPrefill | null>(null);
   const [defaultTransactionType, setDefaultTransactionType] = React.useState<TransactionType>(
     "EXPENSE"
   );
@@ -367,8 +373,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   }, [refreshData]);
 
   const openCreateTransactionModal = React.useCallback(
-    (type: TransactionType = "EXPENSE") => {
+    (type: TransactionType = "EXPENSE", prefill?: TransferPrefill) => {
       setEditingTransaction(null);
+      setTransferPrefill(prefill ?? null);
       setDefaultTransactionType(type);
       setIsTransactionModalOpen(true);
     },
@@ -377,6 +384,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   const openEditTransactionModal = React.useCallback((tx: Transaction) => {
     setEditingTransaction(tx);
+    setTransferPrefill(null);
     setDefaultTransactionType(tx.type);
     setIsTransactionModalOpen(true);
   }, []);
@@ -384,6 +392,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const closeTransactionModal = React.useCallback(() => {
     setIsTransactionModalOpen(false);
     setEditingTransaction(null);
+    setTransferPrefill(null);
   }, []);
 
   const createTransaction = React.useCallback(
@@ -590,6 +599,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       weeklySeries,
       isTransactionModalOpen,
       editingTransaction,
+      transferPrefill,
       openCreateTransactionModal,
       openEditTransactionModal,
       closeTransactionModal,
@@ -629,6 +639,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       weeklySeries,
       isTransactionModalOpen,
       editingTransaction,
+      transferPrefill,
       openCreateTransactionModal,
       openEditTransactionModal,
       closeTransactionModal,

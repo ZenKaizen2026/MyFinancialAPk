@@ -20,7 +20,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { FieldError, Input, Label, Select } from "@/components/ui/input";
-import { formatIDR } from "@/lib/money";
+import {
+  centsToDecimalString,
+  decimalStringToCents,
+  formatIDR,
+} from "@/lib/money";
 import {
   resolveWalletIcon,
   WALLET_TYPE_LABELS,
@@ -33,7 +37,14 @@ import { walletFormSchema, type WalletFormValues } from "@/lib/validations";
  */
 export default function WalletsPage() {
   const router = useRouter();
-  const { wallets, summary, createWallet, updateWallet, deleteWallet } = useFinance();
+  const {
+    wallets,
+    summary,
+    createWallet,
+    updateWallet,
+    deleteWallet,
+    openCreateTransactionModal,
+  } = useFinance();
 
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editingWallet, setEditingWallet] = React.useState<Wallet | null>(null);
@@ -46,9 +57,16 @@ export default function WalletsPage() {
       name: "",
       type: "BANK",
       initialBalance: "0.00",
+      allowNegative: false,
+      negativeLimit: "",
       icon: "wallet-bank",
     },
   });
+
+  const watchedAllowNegative = form.watch("allowNegative") ?? false;
+  const isEditingNegativeWallet = editingWallet
+    ? decimalStringToCents(editingWallet.currentBalance) < 0n
+    : false;
 
   const openCreate = React.useCallback(() => {
     setEditingWallet(null);
@@ -56,6 +74,8 @@ export default function WalletsPage() {
       name: "",
       type: "BANK",
       initialBalance: "0.00",
+      allowNegative: false,
+      negativeLimit: "",
       icon: "wallet-bank",
     });
     setModalOpen(true);
@@ -75,6 +95,8 @@ export default function WalletsPage() {
       name: wallet.name,
       type: wallet.type,
       initialBalance: wallet.initialBalance,
+      allowNegative: wallet.allowNegative ?? false,
+      negativeLimit: wallet.negativeLimit ?? "",
       icon: resolveWalletIcon(wallet.type, wallet.icon) as
         | "nav-wallets"
         | "wallet-bank"
@@ -85,14 +107,40 @@ export default function WalletsPage() {
     setModalOpen(true);
   };
 
+  const openSettleNegativeWallet = (targetWallet: Wallet) => {
+    const balanceCents = decimalStringToCents(targetWallet.currentBalance);
+    const deficitAmount =
+      balanceCents < 0n ? centsToDecimalString(-balanceCents) : "0.00";
+    const donorWallet =
+      wallets.find(
+        (w) =>
+          w.id !== targetWallet.id &&
+          decimalStringToCents(w.currentBalance) > 0n
+      ) ?? wallets.find((w) => w.id !== targetWallet.id);
+
+    openCreateTransactionModal("TRANSFER", {
+      fromWalletId: donorWallet?.id,
+      toWalletId: targetWallet.id,
+      amount: deficitAmount,
+      note: `Pelunasan selisih ${targetWallet.name}`,
+    });
+  };
+
   const onSubmit = async (values: WalletFormValues) => {
     const normalizedBalance = normalizeToDecimalString(values.initialBalance);
+    const allowNegative = Boolean(values.allowNegative);
+    const normalizedLimit =
+      allowNegative && values.negativeLimit && values.negativeLimit.trim() !== ""
+        ? normalizeToDecimalString(values.negativeLimit)
+        : null;
 
     if (editingWallet) {
       const res = await updateWallet(editingWallet.id, {
         name: values.name,
         type: values.type,
         initialBalance: normalizedBalance,
+        allowNegative,
+        negativeLimit: normalizedLimit,
         icon: values.icon ?? null,
       });
       if (!res.ok) {
@@ -105,6 +153,8 @@ export default function WalletsPage() {
         name: values.name,
         type: values.type,
         initialBalance: normalizedBalance,
+        allowNegative,
+        negativeLimit: normalizedLimit,
         icon: values.icon ?? null,
       });
       if (!res.ok) {
@@ -174,56 +224,92 @@ export default function WalletsPage() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {wallets.map((wallet) => (
-            <Card
-              key={wallet.id}
-              variant="wash"
-              className="flex flex-col justify-between gap-5"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-tile)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--primary)]">
-                    <MyFinancialIcon
-                      name={resolveWalletIcon(wallet.type, wallet.icon)}
-                      size={24}
-                    />
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className="text-base font-semibold text-[var(--foreground)] truncate">
-                      {wallet.name}
-                    </h2>
-                    <Badge variant="neutral" className="mt-1">
-                      {WALLET_TYPE_LABELS[wallet.type]}
-                    </Badge>
+          {wallets.map((wallet) => {
+            const balanceCents = decimalStringToCents(wallet.currentBalance);
+            const isNegative = balanceCents < 0n;
+
+            return (
+              <Card
+                key={wallet.id}
+                variant="wash"
+                className="flex flex-col justify-between gap-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-tile)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--primary)]">
+                      <MyFinancialIcon
+                        name={resolveWalletIcon(wallet.type, wallet.icon)}
+                        size={24}
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="text-base font-semibold text-[var(--foreground)] truncate">
+                        {wallet.name}
+                      </h2>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <Badge variant="neutral">
+                          {WALLET_TYPE_LABELS[wallet.type]}
+                        </Badge>
+                        {isNegative ? (
+                          <Badge variant="expense">Minus · Perlu Pelunasan</Badge>
+                        ) : wallet.allowNegative ? (
+                          <Badge variant="neutral">Bisa Minus</Badge>
+                        ) : null}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div>
-                <p className="text-xs text-[var(--muted-foreground)]">Saldo Saat Ini</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
-                  {formatIDR(wallet.currentBalance)}
-                </p>
-                <p className="mt-1 text-[11px] text-[var(--muted-foreground)] tabular-nums">
-                  Saldo awal: {formatIDR(wallet.initialBalance)}
-                </p>
-              </div>
+                <div>
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    Saldo Saat Ini
+                  </p>
+                  <p
+                    className={
+                      isNegative
+                        ? "mt-1 text-2xl font-semibold tabular-nums text-[var(--expense)]"
+                        : "mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]"
+                    }
+                  >
+                    {formatIDR(wallet.currentBalance)}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[var(--muted-foreground)] tabular-nums">
+                    Saldo awal: {formatIDR(wallet.initialBalance)}
+                    {wallet.allowNegative && wallet.negativeLimit
+                      ? ` · Maks. minus: -${formatIDR(wallet.negativeLimit)}`
+                      : ""}
+                  </p>
+                </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
-                <Button variant="secondary" size="sm" onClick={() => openEdit(wallet)}>
-                  Ubah
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-[var(--expense)] hover:bg-[var(--expense-bg)] hover:text-[var(--expense)]"
-                  onClick={() => setDeletingWallet(wallet)}
-                >
-                  Hapus
-                </Button>
-              </div>
-            </Card>
-          ))}
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
+                  {isNegative && wallets.length >= 2 && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => openSettleNegativeWallet(wallet)}
+                    >
+                      Lunasi Selisih
+                    </Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openEdit(wallet)}
+                  >
+                    Ubah
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-[var(--expense)] hover:bg-[var(--expense-bg)] hover:text-[var(--expense)]"
+                    onClick={() => setDeletingWallet(wallet)}
+                  >
+                    Hapus
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -322,6 +408,83 @@ export default function WalletsPage() {
               )}
             />
             <FieldError message={form.formState.errors.initialBalance?.message} />
+          </div>
+
+          {/* Toggle Izinkan Saldo Minus (Overdraft / Talangan) */}
+          <div className="rounded-[var(--radius-inner)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3.5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <label
+                  htmlFor="wallet-allow-negative"
+                  className="text-sm font-medium text-[var(--foreground)] cursor-pointer"
+                >
+                  Izinkan Saldo Minus
+                </label>
+                <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+                  Cocok untuk dompet driver (COD/talangan) atau akun fleksibel.
+                  Saldo minus otomatis tercatat sebagai kewajiban sementara.
+                </p>
+              </div>
+              <button
+                id="wallet-allow-negative"
+                type="button"
+                role="switch"
+                aria-checked={watchedAllowNegative}
+                disabled={isEditingNegativeWallet && watchedAllowNegative}
+                onClick={() => {
+                  const next = !watchedAllowNegative;
+                  form.setValue("allowNegative", next, { shouldValidate: true });
+                  if (!next) {
+                    form.setValue("negativeLimit", "", { shouldValidate: true });
+                  }
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed ${
+                  watchedAllowNegative
+                    ? "bg-[var(--primary)]"
+                    : "bg-[var(--border-strong)]"
+                }`}
+              >
+                <span
+                  className={`inline-block size-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                    watchedAllowNegative ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
+
+            {isEditingNegativeWallet && watchedAllowNegative && (
+              <p className="text-[11px] font-medium text-[var(--expense)]">
+                Lunasi saldo minus terlebih dahulu sebelum menonaktifkan mode ini.
+              </p>
+            )}
+
+            {watchedAllowNegative && (
+              <div className="border-t border-[var(--border-subtle)] pt-3">
+                <Label htmlFor="wallet-negative-limit">
+                  Batas Maksimal Minus (Opsional)
+                </Label>
+                <Controller
+                  control={form.control}
+                  name="negativeLimit"
+                  render={({ field }) => (
+                    <CurrencyInput
+                      id="wallet-negative-limit"
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      placeholder="Kosongkan jika tanpa batas (mis. 500000)"
+                      hasError={Boolean(form.formState.errors.negativeLimit)}
+                    />
+                  )}
+                />
+                <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">
+                  Batas pengaman opsional agar saldo minus tidak melebihi nominal tertentu.
+                </p>
+                <FieldError
+                  message={form.formState.errors.negativeLimit?.message}
+                />
+              </div>
+            )}
           </div>
         </form>
       </Dialog>
