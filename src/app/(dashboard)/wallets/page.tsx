@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Eye, EyeOff } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { MyFinancialIcon } from "@/components/icons/my-financial-icon";
@@ -23,7 +24,9 @@ import { FieldError, Input, Label, Select } from "@/components/ui/input";
 import {
   centsToDecimalString,
   decimalStringToCents,
+  formatBalanceDisplay,
   formatIDR,
+  MASKED_BALANCE_LABEL,
 } from "@/lib/money";
 import {
   resolveWalletIcon,
@@ -40,6 +43,8 @@ export default function WalletsPage() {
   const {
     wallets,
     summary,
+    isBalanceHidden,
+    toggleBalanceVisibility,
     createWallet,
     updateWallet,
     deleteWallet,
@@ -198,11 +203,27 @@ export default function WalletsPage() {
       {/* Hero Ringkasan Saldo */}
       <Card variant="hero" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-white/80">
-            Total Saldo Gabungan ({wallets.length} Dompet)
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="text-xs font-medium text-white/80">
+              Total Saldo Gabungan ({wallets.length} Dompet)
+            </p>
+            <button
+              type="button"
+              onClick={toggleBalanceVisibility}
+              aria-label={isBalanceHidden ? "Tampilkan saldo" : "Sembunyikan saldo"}
+              aria-pressed={isBalanceHidden}
+              title={isBalanceHidden ? "Tampilkan saldo" : "Sembunyikan saldo"}
+              className="inline-flex size-7 items-center justify-center rounded-full bg-white/15 text-white/90 hover:bg-white/25 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              {isBalanceHidden ? (
+                <EyeOff className="size-3.5" aria-hidden="true" />
+              ) : (
+                <Eye className="size-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
           <p className="mt-1.5 text-3xl sm:text-4xl font-semibold tracking-[-0.02em] tabular-nums text-white">
-            {formatIDR(summary.totalBalance)}
+            {formatBalanceDisplay(summary.totalBalance, isBalanceHidden)}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -271,12 +292,14 @@ export default function WalletsPage() {
                         : "mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]"
                     }
                   >
-                    {formatIDR(wallet.currentBalance)}
+                    {formatBalanceDisplay(wallet.currentBalance, isBalanceHidden)}
                   </p>
                   <p className="mt-1 text-[11px] text-[var(--muted-foreground)] tabular-nums">
-                    Saldo awal: {formatIDR(wallet.initialBalance)}
+                    Saldo awal: {formatBalanceDisplay(wallet.initialBalance, isBalanceHidden)}
                     {wallet.allowNegative && wallet.negativeLimit
-                      ? ` · Maks. minus: -${formatIDR(wallet.negativeLimit)}`
+                      ? isBalanceHidden
+                        ? ` · Maks. minus: ${MASKED_BALANCE_LABEL}`
+                        : ` · Maks. minus: -${formatIDR(wallet.negativeLimit)}`
                       : ""}
                   </p>
                 </div>
