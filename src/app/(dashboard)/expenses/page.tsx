@@ -55,14 +55,41 @@ function ExpenseBarTooltip({
  * Row 3: 4 col Porsi per Kategori (progress bar arsiran) + 8 col Tren Pengeluaran (line chart).
  */
 export default function ExpensesPage() {
-  const { summary, monthlySeries, transactions, openCreateTransactionModal } =
-    useFinance();
+  const {
+    selectedMonth,
+    summary,
+    monthlySeries,
+    transactions,
+    openCreateTransactionModal,
+  } = useFinance();
 
   const [selectedCategoryId, setSelectedCategoryId] = React.useState<string>(
     summary.expenseByCategory[0]?.categoryId ?? ""
   );
 
-  const expenseCount = transactions.filter((t) => t.type === "EXPENSE").length;
+  const expenseCount = React.useMemo(
+    () =>
+      transactions.filter(
+        (t) => t.type === "EXPENSE" && t.date.slice(0, 7) === selectedMonth
+      ).length,
+    [transactions, selectedMonth]
+  );
+
+  const expenseMomLabel = React.useMemo(() => {
+    const currentItem = monthlySeries[monthlySeries.length - 1];
+    const previousItem = monthlySeries[monthlySeries.length - 2];
+    const curr = currentItem?.expense ?? 0;
+    const prev = previousItem?.expense ?? 0;
+
+    if (prev <= 0) {
+      return curr > 0 ? "Bulan pertama" : "0% MoM";
+    }
+    const pct = ((curr - prev) / prev) * 100;
+    const sign = pct > 0 ? "+" : "";
+    return `${sign}${pct.toFixed(1)}% MoM`;
+  }, [monthlySeries]);
+
+  const netCashFlowCents = decimalStringToCents(summary.netCashFlow);
   const topCategory = summary.expenseByCategory[0];
 
   const barData = React.useMemo(
@@ -78,7 +105,12 @@ export default function ExpensesPage() {
     [summary.expenseByCategory]
   );
 
-  const activeCategoryId = selectedCategoryId || barData[0]?.id || "";
+  const activeCategoryId = React.useMemo(() => {
+    if (barData.some((item) => item.id === selectedCategoryId)) {
+      return selectedCategoryId;
+    }
+    return barData[0]?.id ?? "";
+  }, [barData, selectedCategoryId]);
 
   return (
     <div className="space-y-4">
@@ -93,7 +125,7 @@ export default function ExpensesPage() {
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-medium text-white/80">Total Pengeluaran</p>
             <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
-              -9.0% MoM
+              {expenseMomLabel}
             </span>
           </div>
           <p className="mt-3 text-2xl sm:text-[28px] font-semibold tracking-[-0.02em] tabular-nums text-white">
@@ -106,7 +138,9 @@ export default function ExpensesPage() {
             <p className="text-xs font-medium text-[var(--muted-foreground)]">
               Sisa Arus Kas (Tabungan)
             </p>
-            <Badge variant="income">Surplus</Badge>
+            <Badge variant={netCashFlowCents >= 0n ? "income" : "expense"}>
+              {netCashFlowCents >= 0n ? "Surplus" : "Defisit"}
+            </Badge>
           </div>
           <p className="mt-3 text-xl sm:text-2xl font-semibold tracking-[-0.015em] tabular-nums text-[var(--foreground)]">
             {formatIDR(summary.netCashFlow)}
