@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   centsToDecimalString,
   decimalStringToCents,
+  formatBalanceDisplay,
   formatIDR,
+  MASKED_BALANCE_LABEL,
   subtractDecimalStrings,
   sumDecimalStrings,
 } from "@/lib/money";
@@ -29,5 +31,11 @@ describe("money helper (Decimal precision)", () => {
   it("menolak format nominal tidak valid", () => {
     expect(() => decimalStringToCents("12.345")).toThrow();
     expect(() => decimalStringToCents("abc")).toThrow();
+  });
+
+  it("menyamarkan nominal saldo saat Privacy Mode aktif dan menampilkannya saat nonaktif", () => {
+    expect(formatBalanceDisplay("12450000.00", true)).toBe(MASKED_BALANCE_LABEL);
+    expect(formatBalanceDisplay("-50000.00", true)).toBe(MASKED_BALANCE_LABEL);
+    expect(formatBalanceDisplay("12450000.00", false)).toBe("Rp 12.450.000");
   });
 });

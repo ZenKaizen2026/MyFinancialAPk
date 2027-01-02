@@ -9,7 +9,11 @@ import {
   INITIAL_MOCK_WALLETS,
   computeDashboardSummary,
 } from "@/lib/mock-data";
-import { resolveCategoryIcon, resolveWalletIcon } from "@/lib/types";
+import {
+  generateAvailableMonths,
+  resolveCategoryIcon,
+  resolveWalletIcon,
+} from "@/lib/types";
 import {
   categoryFormSchema,
   loginFormSchema,
@@ -154,5 +158,17 @@ describe("Mock Data & DashboardSummary Computation", () => {
     expect(resolveWalletIcon("CASH")).toBe("nav-wallets");
     expect(resolveCategoryIcon("Makanan & Minuman")).toBe("cat-food");
     expect(resolveCategoryIcon("Gaji Bulanan")).toBe("cat-salary");
+  });
+
+  it("menghasilkan daftar bulan dinamis lintas pergantian tahun dan menyertakan selectedMonth", () => {
+    const months = generateAvailableMonths(
+      12,
+      new Date(2027, 0, 2),
+      "2025-11",
+    );
+    expect(months[0]?.value).toBe("2027-01");
+    expect(months[1]?.value).toBe("2026-12");
+    expect(months.some((m) => m.value === "2025-11")).toBe(true);
+    expect(months).toHaveLength(13);
   });
 });
