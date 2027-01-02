@@ -4,7 +4,7 @@ import * as React from "react";
 import { MyFinancialIcon } from "@/components/icons/my-financial-icon";
 import { useFinance } from "@/components/providers/finance-provider";
 import { Button } from "@/components/ui/button";
-import { AVAILABLE_MONTHS } from "@/lib/mock-data";
+import { generateAvailableMonths } from "@/lib/types";
 
 interface PageHeaderProps {
   breadcrumb: string;
@@ -23,6 +23,11 @@ export function PageHeader({
   action,
 }: PageHeaderProps) {
   const { selectedMonth, setSelectedMonth, openCreateTransactionModal } = useFinance();
+
+  const monthOptions = React.useMemo(
+    () => generateAvailableMonths(12, new Date(), selectedMonth),
+    [selectedMonth],
+  );
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-6">
@@ -49,7 +54,7 @@ export function PageHeader({
               onChange={(e) => setSelectedMonth(e.target.value)}
               className="appearance-none bg-transparent pr-1 focus:outline-none cursor-pointer text-[var(--foreground)]"
             >
-              {AVAILABLE_MONTHS.map((m) => (
+              {monthOptions.map((m) => (
                 <option
                   key={m.value}
                   value={m.value}

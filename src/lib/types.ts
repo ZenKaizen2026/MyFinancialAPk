@@ -358,3 +358,42 @@ export function formatMonthLabelID(monthKey: string): string {
     year: "numeric",
   }).format(new Date(year, month - 1, 1));
 }
+
+export interface MonthOption {
+  value: string;
+  label: string;
+}
+
+const MONTH_KEY_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Menghasilkan daftar opsi bulan dinamis (terbaru → terlama, default 12 bulan terakhir)
+ * berdasarkan tanggal saat ini agar pemilih bulan selalu sinkron saat berganti bulan/tahun.
+ */
+export function generateAvailableMonths(
+  count = 12,
+  referenceDate: Date = new Date(),
+  selectedMonth?: string,
+): MonthOption[] {
+  const safeCount = Math.max(1, count);
+  const year = referenceDate.getFullYear();
+  const monthIndex = referenceDate.getMonth();
+  const values = new Set<string>();
+
+  for (let offset = 0; offset < safeCount; offset += 1) {
+    const d = new Date(year, monthIndex - offset, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    values.add(key);
+  }
+
+  if (selectedMonth && MONTH_KEY_REGEX.test(selectedMonth)) {
+    values.add(selectedMonth);
+  }
+
+  return Array.from(values)
+    .sort((a, b) => b.localeCompare(a))
+    .map((value) => ({
+      value,
+      label: formatMonthLabelID(value),
+    }));
+}
