@@ -1,9 +1,10 @@
 "use client";
 
 import { Landmark, PiggyBank, Scale, ShieldAlert } from "lucide-react";
+import { useFinance } from "@/components/providers/finance-provider";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { decimalStringToCents, formatIDR } from "@/lib/money";
+import { decimalStringToCents, formatBalanceDisplay } from "@/lib/money";
 import type { FinancialSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,7 @@ interface NetWorthCardsProps {
  * Kekayaan Bersih (Net Worth), Aset Lancar (Likuid), Aset Investasi, dan Liabilitas.
  */
 export function NetWorthCards({ financialSummary }: NetWorthCardsProps) {
+  const { isBalanceHidden } = useFinance();
   const netWorthCents = decimalStringToCents(financialSummary.netWorth);
   const liabilitiesCents = decimalStringToCents(financialSummary.totalLiabilities);
 
@@ -41,7 +43,7 @@ export function NetWorthCards({ financialSummary }: NetWorthCardsProps) {
               netWorthCents >= 0n ? "text-[var(--foreground)]" : "text-[var(--expense)]"
             )}
           >
-            {formatIDR(financialSummary.netWorth, false)}
+            {formatBalanceDisplay(financialSummary.netWorth, isBalanceHidden, false)}
           </p>
           <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">
             Total Aset − Total Liabilitas
@@ -62,7 +64,7 @@ export function NetWorthCards({ financialSummary }: NetWorthCardsProps) {
         <div>
           <div className="flex items-baseline justify-between gap-2">
             <p className="text-xl sm:text-2xl font-semibold tracking-[-0.015em] tabular-nums text-[var(--foreground)]">
-              {formatIDR(financialSummary.liquidAssets, false)}
+              {formatBalanceDisplay(financialSummary.liquidAssets, isBalanceHidden, false)}
             </p>
             <Badge variant="income">{financialSummary.liquidityRatio}%</Badge>
           </div>
@@ -84,7 +86,7 @@ export function NetWorthCards({ financialSummary }: NetWorthCardsProps) {
         </div>
         <div>
           <p className="text-xl sm:text-2xl font-semibold tracking-[-0.015em] tabular-nums text-[var(--foreground)]">
-            {formatIDR(financialSummary.investmentAssets, false)}
+            {formatBalanceDisplay(financialSummary.investmentAssets, isBalanceHidden, false)}
           </p>
           <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">
             Reksa dana, SBN, emas & aset tetap
@@ -111,7 +113,7 @@ export function NetWorthCards({ financialSummary }: NetWorthCardsProps) {
                 : "text-[var(--foreground)]"
             )}
           >
-            {formatIDR(financialSummary.totalLiabilities, false)}
+            {formatBalanceDisplay(financialSummary.totalLiabilities, isBalanceHidden, false)}
           </p>
           <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">
             Kartu kredit, cicilan & utang aktif

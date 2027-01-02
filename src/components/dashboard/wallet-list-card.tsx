@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { MyFinancialIcon } from "@/components/icons/my-financial-icon";
+import { useFinance } from "@/components/providers/finance-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatIDR } from "@/lib/money";
+import { formatBalanceDisplay } from "@/lib/money";
 import {
   resolveWalletIcon,
   WALLET_TYPE_LABELS,
@@ -20,6 +21,8 @@ interface WalletListCardProps {
  * Kartu Ringkasan Dompet (`Card variant="wash"` — memakai `/images/card-header-wash.webp`).
  */
 export function WalletListCard({ wallets, onAddWallet }: WalletListCardProps) {
+  const { isBalanceHidden } = useFinance();
+
   return (
     <Card variant="wash" className="flex flex-col justify-between h-full">
       <div>
@@ -69,7 +72,7 @@ export function WalletListCard({ wallets, onAddWallet }: WalletListCardProps) {
                   </div>
                 </div>
                 <p className="text-sm font-semibold tabular-nums text-[var(--foreground)] shrink-0">
-                  {formatIDR(wallet.currentBalance)}
+                  {formatBalanceDisplay(wallet.currentBalance, isBalanceHidden)}
                 </p>
               </Link>
             ))}

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Eye, EyeOff } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -8,9 +9,14 @@ import {
   LineChart,
   ResponsiveContainer,
 } from "recharts";
+import { useFinance } from "@/components/providers/finance-provider";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { decimalStringToCents, formatIDR } from "@/lib/money";
+import {
+  decimalStringToCents,
+  formatBalanceDisplay,
+  formatIDR,
+} from "@/lib/money";
 import type { DashboardSummary, MonthlyCashFlowItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +39,7 @@ export function KpiCards({
   monthlySeries,
   layout = "grid-2x2",
 }: KpiCardsProps) {
+  const { isBalanceHidden, toggleBalanceVisibility } = useFinance();
   const incomeCents = Number(decimalStringToCents(summary.totalIncome));
   const netCents = Number(decimalStringToCents(summary.netCashFlow));
   const savingsRate =
@@ -54,9 +61,25 @@ export function KpiCards({
       <Card variant="hero" className="flex flex-col justify-between min-h-[172px]">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-xs font-medium text-white/80">Total Saldo</p>
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-medium text-white/80">Total Saldo</p>
+              <button
+                type="button"
+                onClick={toggleBalanceVisibility}
+                aria-label={isBalanceHidden ? "Tampilkan saldo" : "Sembunyikan saldo"}
+                aria-pressed={isBalanceHidden}
+                title={isBalanceHidden ? "Tampilkan saldo" : "Sembunyikan saldo"}
+                className="inline-flex size-7 items-center justify-center rounded-full bg-white/15 text-white/90 hover:bg-white/25 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              >
+                {isBalanceHidden ? (
+                  <EyeOff className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-3.5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
             <p className="mt-1.5 text-2xl sm:text-[28px] font-semibold tracking-[-0.02em] tabular-nums text-white">
-              {formatCompactIDR(summary.totalBalance)}
+              {formatBalanceDisplay(summary.totalBalance, isBalanceHidden, false)}
             </p>
           </div>
           <span className="inline-flex items-center rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-white backdrop-blur-sm">
