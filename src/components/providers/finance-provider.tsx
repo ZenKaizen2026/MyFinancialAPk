@@ -158,6 +158,8 @@ interface FinanceContextValue {
   refreshData: () => Promise<void>;
   selectedMonth: string;
   setSelectedMonth: (month: string) => void;
+  isBalanceHidden: boolean;
+  toggleBalanceVisibility: () => void;
   wallets: Wallet[];
   savingGoals: SavingGoal[];
   categories: Category[];
@@ -227,11 +229,37 @@ interface FinanceContextValue {
 
 const FinanceContext = React.createContext<FinanceContextValue | null>(null);
 
+const PRIVACY_MODE_STORAGE_KEY = "myfinancial:privacy-mode";
+
 export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const { data: sessionData } = useSession();
   const [selectedMonth, setSelectedMonth] = React.useState<string>(() =>
     getCurrentMonthKey()
   );
+  const [isBalanceHidden, setIsBalanceHidden] = React.useState(false);
+
+  React.useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(PRIVACY_MODE_STORAGE_KEY);
+      if (saved === "1" || saved === "true") {
+        setIsBalanceHidden(true);
+      }
+    } catch {
+      // Abaikan jika localStorage tidak tersedia (mis. mode privasi ketat)
+    }
+  }, []);
+
+  const toggleBalanceVisibility = React.useCallback(() => {
+    setIsBalanceHidden((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(PRIVACY_MODE_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // Abaikan error penyimpanan lokal
+      }
+      return next;
+    });
+  }, []);
   const [wallets, setWallets] = React.useState<Wallet[]>([]);
   const [savingGoals, setSavingGoals] = React.useState<SavingGoal[]>([]);
   const [categories, setCategories] = React.useState<Category[]>([]);
@@ -589,6 +617,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       refreshData,
       selectedMonth,
       setSelectedMonth,
+      isBalanceHidden,
+      toggleBalanceVisibility,
       wallets,
       savingGoals,
       categories,
@@ -629,6 +659,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       error,
       refreshData,
       selectedMonth,
+      isBalanceHidden,
+      toggleBalanceVisibility,
       wallets,
       savingGoals,
       categories,

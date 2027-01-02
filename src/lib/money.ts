@@ -65,3 +65,19 @@ export function formatIDR(decimalString: string, showDecimals = false): string {
     ? `${sign}Rp ${formattedWhole},${frac}`
     : `${sign}Rp ${formattedWhole}`;
 }
+
+export const MASKED_BALANCE_LABEL = "Rp ••••••••";
+
+/**
+ * Memformat nominal saldo dengan dukungan Privacy Mode (sembunyikan/tampilkan saldo).
+ */
+export function formatBalanceDisplay(
+  decimalString: string,
+  isHidden: boolean,
+  showDecimals = false,
+): string {
+  if (isHidden) {
+    return MASKED_BALANCE_LABEL;
+  }
+  return formatIDR(decimalString, showDecimals);
+}
